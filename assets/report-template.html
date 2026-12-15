@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{页面标题}}</title>
+<!-- 站点图标：内联 SVG，64×64（16px 时整 4 倍缩），墨黑方底 + 纸白首字母 + 底部红边 -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20fill='%23111010'/%3E%3Ctext%20x='32'%20y='45'%20font-family='Arial%20Black,Arial,sans-serif'%20font-size='40'%20font-weight='900'%20fill='%23F7F3E8'%20text-anchor='middle'%3E{{图标字}}%3C/text%3E%3Crect%20y='56'%20width='64'%20height='8'%20fill='%23E5432E'/%3E%3C/svg%3E">
+<style>
+:root{
+  --ink:#111010;
+  --paper:#F7F3E8;
+  --white:#FFFFFF;
+  --red:#E5432E;
+  --yellow:#FFE24B;
+  --muted:#5b574e;
+  --sans:"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  --mono:"JetBrains Mono","SFMono-Regular",Consolas,ui-monospace,monospace;
+  --bd:3px solid var(--ink);
+  --hard:8px 8px 0 var(--ink);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.7;-webkit-font-smoothing:antialiased}
+::selection{background:var(--ink);color:var(--yellow)}
+
+.wrap{max-width:1160px;margin:0 auto;padding:0 22px}
+
+/* ---------- 头版 ---------- */
+header{padding:44px 0 0}
+.topline{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:30px}
+.stamp{
+  font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+  background:var(--white);border:2.5px solid var(--ink);padding:6px 10px;box-shadow:3px 3px 0 var(--ink);
+}
+.stamp b{background:var(--red);color:var(--white);padding:1px 5px;margin-right:6px}
+.sticker{
+  font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+  background:var(--yellow);border:2.5px solid var(--ink);padding:5px 10px;
+  transform:rotate(-2.2deg);box-shadow:3px 3px 0 var(--ink);
+}
+h1{
+  font-size:clamp(56px,14vw,164px);font-weight:900;letter-spacing:-.055em;line-height:.84;
+  text-transform:uppercase;margin:6px 0 2px;
+}
+h1 .cn{display:block;font-size:.62em;letter-spacing:-.05em;margin-top:10px}
+h1 .cn em{font-style:normal;background:var(--red);color:var(--white);padding:0 12px;display:inline-block;transform:rotate(-1.2deg)}
+.sub{
+  margin-top:22px;font-size:clamp(17px,2.2vw,22px);font-weight:700;letter-spacing:-.02em;
+  max-width:720px;line-height:1.55;
+}
+.sub b{background:var(--yellow);padding:0 4px;border-bottom:3px solid var(--ink)}
+
+.metastrip{
+  display:grid;grid-template-columns:repeat(5,1fr);border:var(--bd);background:var(--white);
+  box-shadow:var(--hard);margin:34px 0 0;
+}
+.metastrip div{padding:14px 16px;border-right:2.5px solid var(--ink)}
+.metastrip div:last-child{border-right:0}
+.metastrip dt{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
+.metastrip dd{font-size:14px;font-weight:900;letter-spacing:-.01em}
+.metastrip dd a{color:inherit;text-decoration:none;border-bottom:2px solid var(--yellow)}
+.metastrip dd a:hover{background:var(--yellow)}
+
+/* ---------- 主张 ---------- */
+.thesis{
+  margin:56px 0 0;border:var(--bd);background:var(--ink);color:var(--paper);
+  box-shadow:10px 10px 0 var(--red);padding:34px 32px;
+}
+.thesis .k{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--yellow);display:block;margin-bottom:14px}
+.thesis p{font-size:clamp(22px,3.4vw,38px);font-weight:900;line-height:1.28;letter-spacing:-.03em}
+.thesis p mark{background:var(--yellow);color:var(--ink);padding:0 6px}
+.thesis .foot{display:flex;gap:14px;flex-wrap:wrap;margin-top:22px;border-top:2.5px solid rgba(247,243,232,.35);padding-top:16px}
+.thesis .foot span{font-family:var(--mono);font-size:12px;letter-spacing:.04em}
+.thesis .foot span b{color:var(--yellow)}
+
+/* ---------- 区块标题 ---------- */
+section{padding:74px 0 0}
+.sechead{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:26px}
+.sechead .no{
+  font-family:var(--mono);font-size:11.5px;font-weight:700;letter-spacing:.14em;
+  background:var(--ink);color:var(--paper);padding:4px 9px;display:inline-block;margin-bottom:10px;
+}
+h2{font-size:clamp(26px,3.8vw,42px);font-weight:900;letter-spacing:-.04em;line-height:1.05}
+h2 em{font-style:normal;background:var(--red);color:var(--white);padding:0 7px}
+.sechead p{font-size:13.5px;color:#3d3a34;max-width:330px;line-height:1.75}
+
+/* ---------- 五类卡 ---------- */
+.classes{display:grid;grid-template-columns:repeat(6,1fr);gap:18px}
+.cls{
+  grid-column:span 2;border:var(--bd);background:var(--white);box-shadow:var(--hard);
+  padding:20px;display:flex;flex-direction:column;min-width:0;
+  transition:transform .12s ease,box-shadow .12s ease;
+}
+.cls:hover{transform:translate(-3px,-3px);box-shadow:11px 11px 0 var(--ink)}
+.cls.wide{grid-column:span 3}
+.cls .head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-bottom:2.5px solid var(--ink);padding-bottom:12px;margin-bottom:14px}
+.cls .code{font-family:var(--mono);font-size:34px;font-weight:700;letter-spacing:-.04em;line-height:1}
+.cls .name{font-size:15px;font-weight:900;letter-spacing:-.01em;text-align:right;line-height:1.2}
+.cls .name small{display:block;font-family:var(--mono);font-size:10px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.cls .ess{font-size:14px;line-height:1.65;font-weight:500;margin-bottom:14px}
+.cls .ess b{background:var(--yellow);padding:0 2px;font-weight:900}
+.samples{
+  background:var(--paper);border:2.5px solid var(--ink);padding:10px 12px;
+  font-family:var(--mono);font-size:11.5px;line-height:1.95;letter-spacing:-.01em;margin-bottom:14px;
+}
+.samples div{display:flex;gap:8px;white-space:nowrap;overflow:hidden}
+.samples s{text-decoration:none;color:var(--red);font-weight:700;min-width:29px}
+.samples b{font-weight:700}
+.samples i{font-style:normal;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.cls .note{font-size:12.5px;line-height:1.7;color:#3d3a34;margin-top:auto;padding-top:12px;border-top:2px dotted #c9c1b2}
+.cls .note b{color:var(--ink);font-weight:900;border-bottom:2px solid var(--red)}
+
+/* ---------- 代码块 ---------- */
+.codeblock{margin:0 0 14px;border:var(--bd);background:var(--ink);box-shadow:6px 6px 0 #c9c1b2}
+.codeblock .code-bar{display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:2.5px solid rgba(247,243,232,.28)}
+.codeblock .code-bar .dot{width:8px;height:8px;background:var(--red);border:1.5px solid var(--paper)}
+.codeblock .code-bar span{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--paper)}
+.codeblock pre{padding:14px 16px;overflow-x:auto;font-family:var(--mono);font-size:12.5px;line-height:1.85;color:var(--paper);tab-size:2}
+.codeblock .k{color:var(--paper);font-weight:700}
+.codeblock .v{color:var(--red);font-weight:700}
+.codeblock .p{color:#c9c1b2}
+.codeblock .c{color:#c9c1b2;font-style:italic}
+.codeblock .q{color:var(--yellow)}
+
+/* ---------- 责任轴 ---------- */
+.axis{margin-top:26px;border:var(--bd);background:var(--white);box-shadow:var(--hard);padding:22px}
+.axis-label{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:12px}
+.axis-bar{display:grid;grid-template-columns:repeat(6,1fr);border:2.5px solid var(--ink)}
+.axis-bar div{border-right:2.5px solid var(--ink);padding:14px 10px;text-align:center;background:var(--paper)}
+.axis-bar div:last-child{border-right:0}
+.axis-bar div b{display:block;font-family:var(--mono);font-size:15px;font-weight:700;letter-spacing:-.02em}
+.axis-bar div span{display:block;font-size:11px;color:#3d3a34;margin-top:3px;line-height:1.4}
+.axis-bar div.mid{background:var(--yellow)}
+.axis-bar div.end{background:var(--red);color:var(--white)}
+.axis-bar div.end span{color:rgba(255,255,255,.82)}
+.axis-foot{margin-top:12px;font-size:12.5px;color:#3d3a34}
+
+/* ---------- 过检顺序 ---------- */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;counter-reset:s}
+.step{
+  border:var(--bd);background:var(--white);box-shadow:6px 6px 0 var(--ink);padding:18px;
+  display:grid;grid-template-columns:34px 1fr;gap:12px;align-items:start;
+}
+.step .n{
+  counter-increment:s;font-family:var(--mono);font-size:12px;font-weight:700;
+  background:var(--ink);color:var(--paper);width:26px;height:26px;display:flex;align-items:center;justify-content:center;
+}
+.step .n::before{content:counter(s,decimal-leading-zero)}
+.step h4{font-family:var(--mono);font-size:13px;font-weight:700;letter-spacing:-.01em;margin-bottom:4px}
+.step p{font-size:12.5px;line-height:1.65;color:#3d3a34}
+.step.hit{background:var(--yellow)}
+.step.bad{background:var(--red);color:var(--white)}
+.step.bad .n{background:var(--white);color:var(--red)}
+.step.bad p{color:rgba(255,255,255,.9)}
+.step.up{background:var(--ink);color:var(--paper)}
+.step.up .n{background:var(--yellow);color:var(--ink)}
+.step.up p{color:rgba(247,243,232,.78)}
+
+/* ---------- 坑 ---------- */
+.traps{display:flex;flex-direction:column;gap:0;border:var(--bd);background:var(--white);box-shadow:var(--hard)}
+.trap{display:grid;grid-template-columns:56px 1fr;gap:16px;padding:20px 22px;border-bottom:2.5px solid var(--ink);align-items:start}
+.trap:last-child{border-bottom:0}
+.trap .x{width:34px;height:34px;background:var(--red);color:var(--white);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:17px;border:2px solid var(--ink)}
+.trap h4{font-size:16px;font-weight:900;letter-spacing:-.015em;margin-bottom:5px}
+.trap h4 code{font-family:var(--mono);font-size:14px;background:var(--yellow);padding:0 5px;border:1.5px solid var(--ink)}
+.trap p{font-size:13.5px;line-height:1.75;color:#3d3a34}
+.trap p b{color:var(--ink);font-weight:900}
+.trap p i{font-style:normal;color:var(--red);font-weight:900}
+
+/* ---------- 术语 ---------- */
+.gloss{display:grid;grid-template-columns:1fr 1fr;gap:0;border:var(--bd);background:var(--white);box-shadow:var(--hard)}
+.gloss div{padding:16px 20px;border-bottom:2.5px solid var(--ink)}
+.gloss div:nth-child(odd){border-right:2.5px solid var(--ink)}
+.gloss div:nth-last-child(-n+2){border-bottom:0}
+.gloss dt{font-family:var(--mono);font-size:12.5px;font-weight:700;letter-spacing:.02em;margin-bottom:4px}
+.gloss dt::before{content:"▚ ";color:var(--red)}
+.gloss dd{font-size:13px;color:#3d3a34;line-height:1.7}
+
+/* ---------- 原片章节轴 ---------- */
+.chapters{border:var(--bd);background:var(--white);box-shadow:var(--hard)}
+.chapters a.ch{
+  display:grid;grid-template-columns:88px 1fr;gap:16px;align-items:baseline;
+  padding:14px 18px;border-bottom:2.5px solid var(--ink);color:inherit;text-decoration:none;
+}
+.chapters a.ch:last-child{border-bottom:0}
+.chapters a.ch:hover{background:var(--yellow)}
+.chapters .t{
+  font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.04em;
+  background:var(--ink);color:var(--paper);padding:3px 0;text-align:center;
+}
+.chapters b{display:block;font-size:15.5px;font-weight:900;letter-spacing:-.015em;line-height:1.35}
+.chapters span{display:block;font-size:12.5px;color:#3d3a34;line-height:1.65;margin-top:3px}
+
+/* ---------- 原片原话 ---------- */
+.quotes{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.quote{
+  border:var(--bd);border-left:11px solid var(--red);background:var(--white);box-shadow:var(--hard);
+  padding:18px 20px;display:flex;flex-direction:column;gap:10px;
+}
+.quote.wide{grid-column:span 2}
+.quote .t{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;color:var(--red);font-weight:700}
+.quote p{font-size:15.5px;font-weight:700;line-height:1.65;letter-spacing:-.01em}
+.quote .n{font-size:12px;color:#3d3a34;line-height:1.7;border-top:2px dotted #c9c1b2;padding-top:9px;margin-top:auto}
+.quote .n b{color:var(--ink);font-weight:900;border-bottom:2px solid var(--red)}
+
+/* ---------- 原片图文（作者放的幻灯片、架构图、代码、手写） ---------- */
+.figs{display:flex;flex-direction:column;gap:16px}
+.fig{border:var(--bd);background:var(--white);box-shadow:var(--hard);display:grid;grid-template-columns:152px 1fr}
+.fig .side{
+  background:var(--paper);border-right:2.5px solid var(--ink);padding:14px 12px;
+  display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;
+}
+.fig .t{font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.04em;background:var(--ink);color:var(--paper);padding:3px 6px}
+.fig .kind{
+  font-style:normal;font-size:11.5px;font-weight:900;letter-spacing:.06em;
+  border:2.5px solid var(--ink);padding:2px 6px;background:var(--yellow);
+}
+.fig .body{padding:14px 18px;display:flex;flex-direction:column;gap:7px}
+.fig .what{font-size:13.5px;color:#3d3a34;line-height:1.75}
+.fig .read{font-size:15px;font-weight:700;line-height:1.6;letter-spacing:-.01em}
+.fig .read::before{content:"读出";font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--red);margin-right:8px;vertical-align:2px}
+.fig .note{font-size:11.5px;color:#5b574e;line-height:1.7;border-top:2px dotted #c9c1b2;padding-top:7px}
+
+/* ---------- 速查表 ---------- */
+.matrix{margin-top:26px;border:var(--bd);background:var(--white);box-shadow:var(--hard);overflow-x:auto}
+.matrix table{width:100%;border-collapse:collapse;font-size:13px}
+.matrix caption{
+  text-align:left;font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+  background:var(--ink);color:var(--paper);padding:8px 14px;
+}
+.matrix th{
+  background:var(--paper);text-align:left;font-size:12px;letter-spacing:.03em;font-weight:900;
+  padding:11px 14px;border-bottom:2.5px solid var(--ink);border-right:2.5px solid var(--ink);white-space:nowrap;
+}
+.matrix td{
+  padding:11px 14px;border-bottom:2.5px solid var(--ink);border-right:2.5px solid var(--ink);
+  line-height:1.68;vertical-align:top;color:#3d3a34;
+}
+.matrix th:last-child,.matrix td:last-child{border-right:0}
+.matrix tbody tr:last-child td{border-bottom:0}
+.matrix tbody td:first-child{font-family:var(--mono);font-weight:700;color:var(--ink);white-space:nowrap}
+.matrix tbody td b{color:var(--ink);font-weight:900;background:var(--yellow);padding:0 2px}
+.matrix .note{font-size:12px;color:#3d3a34;padding:10px 14px;border-top:2.5px solid var(--ink);background:var(--paper)}
+
+/* ---------- 深入层（折叠） ---------- */
+.depths{display:flex;flex-direction:column;gap:12px}
+.deep{border:var(--bd);background:var(--white);box-shadow:var(--hard)}
+.deep summary{
+  cursor:pointer;list-style:none;padding:15px 18px;display:flex;align-items:center;gap:12px;
+  font-size:15.5px;font-weight:900;letter-spacing:-.015em;
+}
+.deep summary::-webkit-details-marker{display:none}
+.deep summary::before{
+  content:"+";flex:0 0 auto;width:22px;height:22px;background:var(--ink);color:var(--paper);
+  display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:15px;font-weight:700;
+}
+.deep[open] summary::before{content:"−";background:var(--red)}
+.deep summary:hover{background:var(--yellow)}
+.deep .tag{
+  margin-left:auto;font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;
+  border:2px solid var(--ink);padding:2px 6px;background:var(--paper);white-space:nowrap;
+}
+.deep .body{padding:0 18px 18px;border-top:2.5px solid var(--ink)}
+.deep .body p{font-size:13.5px;line-height:1.85;color:#3d3a34;margin-top:12px}
+.deep .body ul{margin:12px 0 0;padding:0;list-style:none}
+.deep .body li{font-size:13.5px;line-height:1.8;color:#3d3a34;padding-left:20px;position:relative;margin-top:6px}
+.deep .body li::before{content:"▚";position:absolute;left:0;color:var(--red)}
+.deep .body b{color:var(--ink);font-weight:900;background:var(--yellow);padding:0 2px}
+.deep .body i{font-style:normal;color:var(--red);font-weight:900}
+
+/* ---------- 简介（原片简介的精简版，小字不抢戏） ---------- */
+.blurb{
+  margin-top:14px;font-size:12.5px;line-height:1.8;color:#5b574e;max-width:760px;
+}
+.blurb b{
+  font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--red);
+  font-weight:700;margin-right:10px;vertical-align:1px;
+}
+.blurb b::after{content:" ·";color:#c9c1b2}
+
+/* ---------- 页脚 ---------- */
+footer{margin-top:74px;border-top:3px solid var(--ink);padding:32px 0 56px;display:grid;grid-template-columns:1.4fr 1fr;gap:28px;align-items:start}
+footer .note{font-size:13px;line-height:1.9;color:#3d3a34}
+footer .note b{color:var(--ink);font-weight:900}
+footer .src{font-family:var(--mono);font-size:12px;line-height:2;text-align:right}
+footer .src a{color:var(--ink);text-decoration:none;border-bottom:2px solid var(--red)}
+footer .src a:hover{background:var(--yellow)}
+.badge-line{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.badge-line span{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;border:2px solid var(--ink);padding:3px 7px;background:var(--yellow)}
+.badge-line span.g{background:var(--white)}
+
+/* ---------- 侧边时间轴导航（半隐藏） ---------- */
+html{scroll-behavior:smooth}
+header,section{scroll-margin-top:24px}
+.rail{
+  position:fixed;right:16px;top:50%;transform:translateY(-50%);z-index:60;
+  display:flex;flex-direction:column;gap:26px;padding:16px 12px;
+}
+.rail .line,.rail .fill{position:absolute;right:19px;width:3px}
+.rail .line{top:14px;bottom:14px;background:var(--ink)}
+.rail .fill{top:14px;height:0;background:var(--red);transition:height .16s linear}
+.node{position:relative;width:16px;height:16px;display:block;text-decoration:none}
+.node i{
+  position:absolute;inset:0;background:var(--white);border:2.5px solid var(--ink);
+  transition:transform .14s ease,background .14s ease,box-shadow .14s ease;
+}
+.node:hover i{transform:scale(1.25)}
+.node.on i{background:var(--red);box-shadow:3px 3px 0 var(--ink);transform:scale(1.15)}
+.node .lab{
+  position:absolute;top:50%;right:26px;transform:translate(8px,-50%);
+  font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;
+  background:var(--white);border:2px solid var(--ink);padding:2px 6px;white-space:nowrap;
+  opacity:0;pointer-events:none;transition:opacity .16s ease,transform .16s ease;
+}
+.rail:hover .lab{opacity:1;transform:translate(0,-50%)}
+.rail.open .lab{opacity:0}
+.node .tip{
+  position:absolute;top:50%;right:26px;transform:translate(10px,-50%);
+  width:184px;background:var(--white);border:3px solid var(--ink);box-shadow:6px 6px 0 var(--ink);
+  padding:10px 12px;opacity:0;pointer-events:none;
+  transition:opacity .16s ease,transform .16s ease;
+}
+.node.open{z-index:2}
+.node:hover .tip,.node.open .tip{opacity:1;transform:translate(0,-50%)}
+.node .tip b{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:var(--red);margin-bottom:3px}
+.node .tip strong{display:block;font-size:13px;font-weight:900;letter-spacing:-.01em;line-height:1.35;margin-bottom:4px}
+.node .tip span{display:block;font-size:11.5px;line-height:1.6;color:#3d3a34}
+.node:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+
+/* ---------- 回到顶部 ---------- */
+.totop{
+  position:fixed;right:16px;bottom:22px;z-index:60;
+  width:46px;height:46px;background:var(--yellow);color:var(--ink);
+  border:3px solid var(--ink);box-shadow:5px 5px 0 var(--ink);
+  font-family:var(--mono);font-size:17px;font-weight:700;line-height:1;cursor:pointer;
+  opacity:0;transform:translateY(12px);pointer-events:none;
+  transition:opacity .2s ease,transform .2s ease,background .15s ease;
+}
+.totop.show{opacity:1;transform:none;pointer-events:auto}
+.totop:hover{background:var(--red);color:var(--white)}
+.totop:active{transform:translate(3px,3px);box-shadow:2px 2px 0 var(--ink)}
+.totop:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+
+/* ---------- 移动端目录抽屉（<1024px 时代替 rail） ---------- */
+.tabtoc{
+  display:none;position:fixed;right:0;top:44%;z-index:62;
+  background:var(--yellow);color:var(--ink);border:3px solid var(--ink);border-right:0;
+  box-shadow:-3px 3px 0 var(--ink);padding:12px 5px;cursor:pointer;
+  font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.2em;line-height:1;
+  writing-mode:vertical-rl;
+}
+.tabtoc:active{transform:translateX(2px);box-shadow:-1px 1px 0 var(--ink)}
+.scrim{
+  position:fixed;inset:0;z-index:64;background:rgba(17,16,16,.55);
+  opacity:0;pointer-events:none;transition:opacity .18s ease;
+}
+.scrim.on{opacity:1;pointer-events:auto}
+.drawer{
+  position:fixed;top:0;right:0;bottom:0;z-index:66;width:80vw;max-width:330px;
+  background:var(--paper);border-left:3px solid var(--ink);box-shadow:-6px 0 0 var(--ink);
+  transform:translateX(102%);transition:transform .22s cubic-bezier(.22,1,.36,1);
+  display:flex;flex-direction:column;overscroll-behavior:contain;
+}
+.drawer.open{transform:none}
+.drawer .dh{
+  flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  background:var(--ink);color:var(--paper);padding:16px 18px;
+  font-family:var(--mono);font-size:10.5px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;
+}
+.drawer .dh b{color:var(--yellow);margin-left:8px}
+.drawer .dx{
+  width:28px;height:28px;background:var(--red);color:var(--white);border:2px solid var(--paper);
+  display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;line-height:1;cursor:pointer;
+}
+.drawer .dl{overflow-y:auto;-webkit-overflow-scrolling:touch}
+.drawer a{
+  display:grid;grid-template-columns:32px 1fr;gap:10px;align-items:start;
+  padding:14px 18px;border-bottom:2.5px solid var(--ink);
+  color:var(--ink);text-decoration:none;
+}
+.drawer a:last-child{border-bottom:0}
+.drawer a .n{font-family:var(--mono);font-size:11px;font-weight:700;color:var(--red);padding-top:3px}
+.drawer a .t{display:block;font-size:15.5px;font-weight:900;letter-spacing:-.015em;line-height:1.3}
+.drawer a .s{display:block;font-size:11.5px;font-weight:400;color:#3d3a34;margin-top:4px;line-height:1.55}
+.drawer a.on{background:var(--yellow)}
+.drawer a:active{background:var(--red);color:var(--white)}
+.drawer a:active .s{color:rgba(255,255,255,.86)}
+body.locked{overflow:hidden}
+
+/* 1024–1280：正文让出右侧 70px 给 rail，竖导航不消失、也不压字 */
+@media (max-width:1280px) and (min-width:1024px){
+  .wrap{padding-right:70px}
+  .rail{display:flex}
+}
+/* <1024：竖导航藏起，改用右边缘目录抽屉 */
+@media (max-width:1023px){
+  .rail{display:none}
+  .tabtoc{display:block}
+}
+@media (min-width:1281px){
+  .drawer,.scrim,.tabtoc{display:none}
+}
+
+/* ---------- 响应式 ---------- */
+@media (max-width:980px){
+  .classes{grid-template-columns:1fr 1fr}
+  .cls,.cls.wide{grid-column:span 1}
+  .samples div{white-space:normal}
+  .quotes{grid-template-columns:1fr}
+  .quote.wide{grid-column:span 1}
+  .steps{grid-template-columns:1fr 1fr}
+  .metastrip{grid-template-columns:repeat(3,1fr)}
+  .metastrip div:nth-child(3){border-right:0}
+  .metastrip div:nth-child(n+4){border-top:2.5px solid var(--ink)}
+  .axis-bar{grid-template-columns:repeat(3,1fr)}
+  .axis-bar div:nth-child(3n){border-right:0}
+  .axis-bar div:nth-child(n+4){border-top:2.5px solid var(--ink)}
+}
+@media (max-width:620px){
+  .wrap{padding:0 16px}
+  section{padding:56px 0 0}
+  .classes,.steps,.gloss{grid-template-columns:1fr}
+  .chapters a.ch{grid-template-columns:68px 1fr;gap:12px;padding:13px 14px}
+  .fig{grid-template-columns:1fr}
+  .fig .side{flex-direction:row;align-items:center;gap:10px;border-right:0;border-bottom:2.5px solid var(--ink);padding:10px 14px}
+  .deep summary{font-size:14.5px;padding:14px}
+  .deep .tag{display:none}
+  .matrix table{font-size:12px}
+  .matrix th,.matrix td{padding:9px 10px}
+  .gloss div{border-right:0!important}
+  .gloss div:nth-last-child(2){border-bottom:2.5px solid var(--ink)}
+  .axis-bar{grid-template-columns:1fr 1fr}
+  .axis-bar div{border-right:2.5px solid var(--ink)}
+  .axis-bar div:nth-child(2n){border-right:0}
+  .metastrip{grid-template-columns:1fr 1fr}
+  .metastrip div{border-right:2.5px solid var(--ink)!important;border-top:2.5px solid var(--ink)}
+  .metastrip div:nth-child(-n+2){border-top:0}
+  .metastrip div:nth-child(2n){border-right:0!important}
+  footer{grid-template-columns:1fr}
+  footer .src{text-align:left}
+  .trap{grid-template-columns:40px 1fr;padding:18px}
+  .thesis{padding:26px 22px;box-shadow:8px 8px 0 var(--red)}
+}
+@media print{
+  body{background:#fff}
+  .cls:hover{transform:none}
+  .tabtoc,.drawer,.scrim{display:none!important}
+}
+</style>
+</head>
+<body>
+
+<!--
+  新粗野版模板（Neo-Brutalism）· video-brief-report
+  规则：3px 墨黑描边 + 8px 零模糊硬阴影 + 900/400 字重对比 + 纸色/白/黄/红四色。
+  可重复块（.cls / .step / .trap / .gloss div / .rail .node）都只留 1 个范例，复制即用。
+  用不到的整块直接删掉，同时删掉 <nav class="rail"> 里对应的 <a>。
+-->
+
+<div class="wrap">
+
+  <!-- ========== 头版 ========== -->
+  <header id="s0">
+    <div class="topline">
+      <div class="stamp"><b>{{栏目编号}}</b>{{栏目名}} · 速读报告</div>
+      <div class="sticker">{{贴纸短句，≤8 字}}</div>
+    </div>
+
+    <h1>{{英文主词}}<span class="cn"><em>{{中文强调词}}</em></span></h1>
+
+    <p class="sub">
+      {{副题：一句话点出反常识，可以加 <b>强调</b>}}
+    </p>
+
+    <dl class="metastrip">
+      <div><dt>时长</dt><dd>{{原片时长}}</dd></div>
+      <div><dt>UP 主</dt><dd><a href="{{作者主页链接}}" target="_blank" rel="noopener">{{作者}}</a></dd></div>
+      <div><dt>编号</dt><dd><a href="{{视频链接}}" target="_blank" rel="noopener">{{BV号或视频ID}}</a></dd></div>
+      <div><dt>整理</dt><dd>{{整理日期}}</dd></div>
+      <div><dt>分类</dt><dd>{{分类目录}}</dd></div>
+    </dl>
+
+    <div class="thesis">
+      <span class="k">// 一句话</span>
+      <p>{{整篇主张：一句能当结论用的话，可用 <mark>划重点</mark>}}</p>
+      <div class="foot">
+        <span>{{情形 A}} → <b>{{动作}}</b></span>
+        <span>{{情形 B}} → <b>{{动作}}</b></span>
+        <span>{{情形 C}} → <b>{{动作}}</b></span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========== 01 主块：分类卡 ========== -->
+  <section id="s1">
+    <div class="sechead">
+      <div>
+        <span class="no">01 · {{小标}}</span>
+        <h2>{{标题前半}}<em>{{红色强调}}</em></h2>
+      </div>
+      <p>{{一句导语：这节看完能判断什么}}</p>
+    </div>
+
+    <div class="classes">
+      <!-- .cls 普通卡：一行 3 个 -->
+      <article class="cls">
+        <div class="head"><span class="code">{{卡号}}</span><span class="name">{{卡名}}<small>{{英文名}}</small></span></div>
+        <p class="ess">{{本质一句话，<b>关键判断</b>}}</p>
+        <div class="samples">
+          <div><s>{{样例词}}</s><b>{{样例说明}}</b><i>{{补充}}</i></div>
+        </div>
+        <p class="note">{{最容易搞错的一点}}</p>
+      </article>
+
+      <!-- .cls.wide 宽卡：一行 2 个，条目多的用它 -->
+      <article class="cls wide">
+        <div class="head"><span class="code">{{卡号}}</span><span class="name">{{卡名}}<small>{{英文名}}</small></span></div>
+        <p class="ess">{{本质一句话，<b>关键判断</b>}}</p>
+        <div class="samples">
+          <div><s>{{样例词}}</s><b>{{样例说明}}</b><i>{{补充}}</i></div>
+          <div><s>{{样例词}}</s><b>{{样例说明}}</b><i>{{补充}}</i></div>
+          <div><s>{{样例词}}</s><b>{{样例说明}}</b><i>{{补充}}</i></div>
+        </div>
+        <p class="note">{{最容易搞错的一点}}</p>
+      </article>
+    </div>
+
+    <!-- 可选：责任轴 / 光谱条。没有「从一端到另一端」的排序关系就整块删掉 -->
+    <div class="axis">
+      <div class="axis-label"><span>← {{左端含义}}</span><span>{{右端含义}} →</span></div>
+      <div class="axis-bar">
+        <div><b>{{格1}}</b><span>{{说明}}</span></div>
+        <div><b>{{格2}}</b><span>{{说明}}</span></div>
+        <div class="mid"><b>{{格3}}</b><span>{{说明}}</span></div>
+        <div><b>{{格4}}</b><span>{{说明}}</span></div>
+        <div class="end"><b>{{格5}}</b><span>{{说明}}</span></div>
+        <div class="end"><b>{{格6}}</b><span>{{说明}}</span></div>
+      </div>
+      <p class="axis-foot">{{这条轴在提醒什么}}</p>
+    </div>
+  </section>
+
+  <!-- ========== 02 编号步骤（可选，讲流程/顺序时用） ========== -->
+  <section id="s2">
+    <div class="sechead">
+      <div>
+        <span class="no">02 · {{小标}}</span>
+        <h2>{{标题前半}}<em>{{红色强调}}</em></h2>
+      </div>
+      <p>{{一句导语}}</p>
+    </div>
+
+    <div class="steps">
+      <!-- .step 默认白底；.hit 黄底=正面结果；.bad 红底=出错；.up 黑底=上游/外部 -->
+      <div class="step"><span class="n"></span><div><h4>{{步骤名}}</h4><p>{{这一步做什么}}</p></div></div>
+      <div class="step hit"><span class="n"></span><div><h4>{{步骤名}}</h4><p>{{这一步做什么}}</p></div></div>
+      <div class="step bad"><span class="n"></span><div><h4>{{步骤名}}</h4><p>{{这一步做什么}}</p></div></div>
+      <div class="step up"><span class="n"></span><div><h4>{{步骤名}}</h4><p>{{这一步做什么}}</p></div></div>
+    </div>
+  </section>
+
+  <!-- ========== 03 坑（必选） ========== -->
+  <section id="s3">
+    <div class="sechead">
+      <div>
+        <span class="no">03 · {{数量}}个坑</span>
+        <h2>{{标题前半}}<em>{{红色强调}}</em></h2>
+      </div>
+      <p>每条都能复现：触发条件 → 现象 → 该怎么绕。</p>
+    </div>
+
+    <div class="traps">
+      <div class="trap"><span class="x">✕</span><div>
+        <h4>{{坑的名字，可带 <code>代码</code>}}</h4>
+        <p>{{触发条件与现象}} <b>{{正确做法}}</b> {{补充一句}}</p>
+      </div></div>
+    </div>
+  </section>
+
+  <!-- ========== 04 术语（可选） ========== -->
+  <section id="s4">
+    <div class="sechead">
+      <div>
+        <span class="no">04 · 术语</span>
+        <h2>{{数量}}个词<em>够用了</em></h2>
+      </div>
+      <p>{{为什么只留这几个}}</p>
+    </div>
+
+    <dl class="gloss">
+      <div><dt>{{术语}}</dt><dd>{{一句解释}}</dd></div>
+      <div><dt>{{术语}}</dt><dd>{{一句解释}}</dd></div>
+      <div><dt>{{术语}}</dt><dd>{{一句解释}}</dd></div>
+      <div><dt>{{术语}}</dt><dd>{{一句解释}}</dd></div>
+    </dl>
+  </section>
+
+  <footer>
+    <div class="note">
+      <b>{{报告全名}}</b><br>
+      {{哪些结论来自原片，哪些是整理者补充}}为<b>整理者补充</b>，非原片内容。
+      <div class="badge-line">
+        <span>{{平台}}</span><span class="g">{{时长}}</span><span class="g">{{标题里可量化的一句}}</span><span>{{分类目录}}</span>
+      </div>
+    </div>
+    <div class="src">
+      原片：<a href="{{视频链接}}" target="_blank" rel="noopener">{{BV号或视频ID}}</a><br>
+      UP 主：<a href="{{作者主页链接}}" target="_blank" rel="noopener">{{作者}}</a><br>
+      整理：{{整理日期}}
+    </div>
+  </footer>
+
+</div>
+
+<!-- ===== 移动端目录抽屉：<1024px 时 rail 隐藏，改为右边缘左滑 / 点黄标签拉出 ===== -->
+<button class="tabtoc" id="tabtoc" aria-controls="drawer" aria-expanded="false">目录</button>
+<div class="scrim" id="scrim" aria-hidden="true"></div>
+<nav class="drawer" id="drawer" aria-label="目录抽屉">
+  <div class="dh"><span>目录<b>{{短标题}}</b></span><button class="dx" id="drawerClose" aria-label="关闭目录">✕</button></div>
+  <div class="dl">
+    <a class="on" href="#s0"><span class="n">00</span><span><span class="t">{{头版标题}}</span><span class="s">{{头版一句话}}</span></span></a>
+    <a href="#s1"><span class="n">01</span><span><span class="t">{{章节标题}}</span><span class="s">{{章节一句话}}</span></span></a>
+    <a href="#s2"><span class="n">02</span><span><span class="t">{{章节标题}}</span><span class="s">{{章节一句话}}</span></span></a>
+    <a href="#s3"><span class="n">03</span><span><span class="t">{{章节标题}}</span><span class="s">{{章节一句话}}</span></span></a>
+    <a href="#s4"><span class="n">04</span><span><span class="t">{{章节标题}}</span><span class="s">{{章节一句话}}</span></span></a>
+  </div>
+</nav>
+
+<!-- ===== 右侧半隐藏时间轴导航：节点数 = 章节数，href 必须指向存在的 id ===== -->
+<nav class="rail" id="rail" aria-label="章节导航">
+  <span class="line" aria-hidden="true"></span>
+  <span class="fill" id="railFill" aria-hidden="true"></span>
+
+  <a class="node on" href="#s0" aria-label="{{章节名}}">
+    <i aria-hidden="true"></i>
+    <span class="lab">00 {{节点短名}}</span>
+    <span class="tip"><b>00 / {{小标}}</b><strong>{{节点标题}}</strong><span>{{节点一句话}}</span></span>
+  </a>
+
+  <a class="node" href="#s1" aria-label="{{章节名}}">
+    <i aria-hidden="true"></i>
+    <span class="lab">01 {{节点短名}}</span>
+    <span class="tip"><b>01 / {{小标}}</b><strong>{{节点标题}}</strong><span>{{节点一句话}}</span></span>
+  </a>
+
+  <a class="node" href="#s2" aria-label="{{章节名}}">
+    <i aria-hidden="true"></i>
+    <span class="lab">02 {{节点短名}}</span>
+    <span class="tip"><b>02 / {{小标}}</b><strong>{{节点标题}}</strong><span>{{节点一句话}}</span></span>
+  </a>
+
+  <a class="node" href="#s3" aria-label="{{章节名}}">
+    <i aria-hidden="true"></i>
+    <span class="lab">03 {{节点短名}}</span>
+    <span class="tip"><b>03 / {{小标}}</b><strong>{{节点标题}}</strong><span>{{节点一句话}}</span></span>
+  </a>
+
+  <a class="node" href="#s4" aria-label="{{章节名}}">
+    <i aria-hidden="true"></i>
+    <span class="lab">04 {{节点短名}}</span>
+    <span class="tip"><b>04 / {{小标}}</b><strong>{{节点标题}}</strong><span>{{节点一句话}}</span></span>
+  </a>
+</nav>
+
+<button class="totop" id="totop" aria-label="回到顶部" title="回到顶部">↑</button>
+
+<script>
+(function(){
+  var rail = document.getElementById('rail');
+  var fill = document.getElementById('railFill');
+  var nodes = Array.prototype.slice.call(rail.querySelectorAll('.node'));
+  var targets = nodes.map(function(n){ return document.getElementById(n.getAttribute('href').slice(1)); });
+  var totop = document.getElementById('totop');
+  var drawer = document.getElementById('drawer');
+  var tabtoc = document.getElementById('tabtoc');
+  var scrim = document.getElementById('scrim');
+  var dclose = document.getElementById('drawerClose');
+  var dlinks = Array.prototype.slice.call(drawer.querySelectorAll('a'));
+  var tops = [], span = 1;
+
+  /* ---- 移动端目录抽屉 ---- */
+  function dOpen(){
+    drawer.classList.add('open'); scrim.classList.add('on');
+    tabtoc.setAttribute('aria-expanded', 'true'); document.body.classList.add('locked');
+  }
+  function dClose(){
+    drawer.classList.remove('open'); scrim.classList.remove('on');
+    tabtoc.setAttribute('aria-expanded', 'false'); document.body.classList.remove('locked');
+  }
+  function dGo(a){
+    var t = document.getElementById(a.getAttribute('href').slice(1));
+    if (!t) return;
+    dClose();
+    setTimeout(function(){ window.scrollTo({ top: t.offsetTop - 16, behavior: 'smooth' }); }, 140);
+  }
+
+  tabtoc.addEventListener('click', function(){
+    drawer.classList.contains('open') ? dClose() : dOpen();
+  });
+  scrim.addEventListener('click', dClose);
+  dclose.addEventListener('click', dClose);
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') dClose(); });
+
+  /* 右边缘往左滑动 → 拉出抽屉（28px 边缘区，横向 46px、纵向抖动 <70px 才认） */
+  var ex = 0, ey = 0, edge = false;
+  document.addEventListener('touchstart', function(e){
+    var t = e.touches[0];
+    edge = t.clientX >= window.innerWidth - 28;
+    ex = t.clientX; ey = t.clientY;
+  }, {passive:true});
+  document.addEventListener('touchmove', function(e){
+    if (!edge) return;
+    var t = e.touches[0];
+    if (ex - t.clientX > 46 && Math.abs(t.clientY - ey) < 70){ edge = false; dOpen(); }
+  }, {passive:true});
+  document.addEventListener('touchend', function(){ edge = false; }, {passive:true});
+
+  /* 抽屉里往右划 → 原路收回 */
+  var dsx = 0;
+  drawer.addEventListener('touchstart', function(e){ dsx = e.touches[0].clientX; }, {passive:true});
+  drawer.addEventListener('touchend', function(e){
+    if (e.changedTouches[0].clientX - dsx > 60) dClose();
+  }, {passive:true});
+
+  dlinks.forEach(function(a){
+    a.addEventListener('click', function(e){ e.preventDefault(); dGo(a); });
+  });
+
+  function measure(){
+    tops = targets.map(function(t){ return t ? t.offsetTop : 0; });
+    span = Math.max(1, rail.clientHeight - 28);
+  }
+
+  function onScroll(){
+    var y = window.scrollY || document.documentElement.scrollTop;
+    var max = document.documentElement.scrollHeight - window.innerHeight;
+    var p = max > 0 ? Math.min(1, Math.max(0, y / max)) : 0;
+    fill.style.height = (p * span).toFixed(1) + 'px';
+
+    var line = y + window.innerHeight * 0.35, cur = 0;
+    for (var i = 0; i < tops.length; i++){
+      if (tops[i] <= line) cur = i;
+    }
+    nodes.forEach(function(n, i){ n.classList.toggle('on', i === cur); });
+    dlinks.forEach(function(a, i){ a.classList.toggle('on', i === cur); });
+    totop.classList.toggle('show', y > 500);
+  }
+
+  nodes.forEach(function(n){
+    n.addEventListener('mouseenter', function(){ n.classList.add('open'); rail.classList.add('open'); });
+    n.addEventListener('mouseleave', function(){ n.classList.remove('open'); rail.classList.remove('open'); });
+    n.addEventListener('focus', function(){ n.classList.add('open'); rail.classList.add('open'); });
+    n.addEventListener('blur', function(){ n.classList.remove('open'); rail.classList.remove('open'); });
+    n.addEventListener('click', function(e){
+      var t = document.getElementById(n.getAttribute('href').slice(1));
+      if (!t) return;
+      e.preventDefault();
+      window.scrollTo({ top: t.offsetTop - 16, behavior: 'smooth' });
+    });
+  });
+
+  totop.addEventListener('click', function(){
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  window.addEventListener('scroll', onScroll, {passive:true});
+  window.addEventListener('resize', function(){ measure(); onScroll(); });
+  window.addEventListener('load', function(){ measure(); onScroll(); });
+  measure(); onScroll();
+})();
+</script>
+
+</body>
+</html>
