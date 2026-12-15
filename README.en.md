@@ -53,10 +53,10 @@ One video in, three things out, each with a job:
   <img src="./assets/readme/detail-thesis.png" width="800" alt="Report opening: a one-line conclusion in white on black, the key judgement highlighted in yellow, three situation-to-action rows beneath">
 </p>
 
-**Want to verify? Click a timecode to jump back.** The report follows the video's own order, chapter by chapter, each stamped with its minute and second in the original. One click and the video jumps to that exact second — every line can be checked at the source, not taken on hearsay.
+**Want to verify? Click a timecode to jump back.** The report follows the video's own order, chapter by chapter, each stamped with its minute and second in the original. One click and the video jumps to that exact second — every line can be checked at the source, not taken on hearsay. Quote cards and the author's own slides carry clickable stamps too, and a small arrow at the end of each row tells you it can jump.
 
 <p align="center">
-  <img src="./assets/readme/detail-chapters.png" width="800" alt="Two chapter rows: a timecode on the left, the chapter name and a one-line summary on the right">
+  <img src="./assets/readme/detail-chapters.png" width="800" alt="Four chapter rows: a timecode block on the left, the chapter name and a one-line summary on the right, a small jump arrow at the end of each row">
 </p>
 
 **Every video you've processed lives on one video shelf.** Filter by category, search by keyword; each book carries its collection date in the corner. When the details fade, two pages get you back to the exact thing that video explained.

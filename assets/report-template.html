@@ -179,11 +179,17 @@ h2 em{font-style:normal;background:var(--red);color:var(--white);padding:0 7px}
 /* ---------- 原片章节轴 ---------- */
 .chapters{border:var(--bd);background:var(--white);box-shadow:var(--hard)}
 .chapters a.ch{
-  display:grid;grid-template-columns:88px 1fr;gap:16px;align-items:baseline;
+  display:grid;grid-template-columns:88px 1fr 16px;gap:16px;align-items:baseline;
   padding:14px 18px;border-bottom:2.5px solid var(--ink);color:inherit;text-decoration:none;
 }
 .chapters a.ch:last-child{border-bottom:0}
 .chapters a.ch:hover{background:var(--yellow)}
+/* 整行都能点：右侧一个「▶」明示跳原片 */
+.chapters a.ch::after{
+  content:"▶";font-size:10px;line-height:1;color:var(--ink);opacity:.32;
+  justify-self:end;transition:opacity .12s linear,transform .12s linear;
+}
+.chapters a.ch:hover::after{opacity:1;transform:translateX(2px)}
 .chapters .t{
   font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.04em;
   background:var(--ink);color:var(--paper);padding:3px 0;text-align:center;
@@ -199,6 +205,11 @@ h2 em{font-style:normal;background:var(--red);color:var(--white);padding:0 7px}
 }
 .quote.wide{grid-column:span 2}
 .quote .t{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;color:var(--red);font-weight:700}
+/* 原话的时间码本身就是入口：点一下回到原片那一句 */
+.quote a.t{text-decoration:none;display:inline-block}
+.quote a.t::after{content:"▶";font-size:8px;margin-left:6px;opacity:.5;transition:opacity .12s linear,transform .12s linear}
+.quote a.t:hover{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:2px}
+.quote a.t:hover::after{opacity:1;transform:translateX(2px)}
 .quote p{font-size:15.5px;font-weight:700;line-height:1.65;letter-spacing:-.01em}
 .quote .n{font-size:12px;color:#3d3a34;line-height:1.7;border-top:2px dotted #c9c1b2;padding-top:9px;margin-top:auto}
 .quote .n b{color:var(--ink);font-weight:900;border-bottom:2px solid var(--red)}
@@ -211,6 +222,11 @@ h2 em{font-style:normal;background:var(--red);color:var(--white);padding:0 7px}
   display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;
 }
 .fig .t{font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.04em;background:var(--ink);color:var(--paper);padding:3px 6px}
+/* 图文的角标时间码同样可点：跳回原片那一帧 */
+.fig a.t{text-decoration:none;display:inline-block}
+.fig a.t::after{content:"▶";font-size:8px;margin-left:5px;opacity:.55}
+.fig a.t:hover{background:var(--red)}
+.fig a.t:hover::after{opacity:1}
 .fig .kind{
   font-style:normal;font-size:11.5px;font-weight:900;letter-spacing:.06em;
   border:2.5px solid var(--ink);padding:2px 6px;background:var(--yellow);
@@ -420,7 +436,7 @@ body.locked{overflow:hidden}
   .wrap{padding:0 16px}
   section{padding:56px 0 0}
   .classes,.steps,.gloss{grid-template-columns:1fr}
-  .chapters a.ch{grid-template-columns:68px 1fr;gap:12px;padding:13px 14px}
+  .chapters a.ch{grid-template-columns:68px 1fr 14px;gap:12px;padding:13px 14px}
   .fig{grid-template-columns:1fr}
   .fig .side{flex-direction:row;align-items:center;gap:10px;border-right:0;border-bottom:2.5px solid var(--ink);padding:10px 14px}
   .deep summary{font-size:14.5px;padding:14px}

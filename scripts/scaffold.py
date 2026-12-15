@@ -188,36 +188,49 @@ def chapters_html(items, url):
     return '    <div class="chapters">\n%s    </div>\n' % "".join(out)
 
 
-def quotes_html(items):
+def quotes_html(items, url=""):
+    """原话的时间码直接可点：跳到原片那一句。"""
     out = []
     for q in items:
         cls = "quote wide" if q.get("wide") else "quote"
+        t = esc(q.get("t", ""))
+        if url and q.get("t"):
+            stamp = '<a class="t" href="%s" target="_blank" rel="noopener">原话 · %s</a>' % (
+                esc(deep_link(url, q.get("t", ""))), t)
+        else:
+            stamp = '<span class="t">原话 · %s</span>' % t
         out.append(
             '      <blockquote class="%s">\n'
-            '        <span class="t">原话 · %s</span>\n'
+            '        %s\n'
             '        <p>%s</p>\n'
             '        <span class="n">%s</span>\n'
-            '      </blockquote>\n' % (cls, esc(q.get("t", "")), q.get("text", ""), q.get("note", ""))
+            '      </blockquote>\n' % (cls, stamp, q.get("text", ""), q.get("note", ""))
         )
     return '    <div class="quotes">\n%s    </div>\n' % "".join(out)
 
 
-def figures_html(items):
+def figures_html(items, url=""):
+    """图文的角标时间码也做成入口：跳回原片那一帧。"""
     out = []
     for f in items:
         kind = '<em class="kind">%s</em>' % esc(f["kind"]) if f.get("kind") else ""
         note = '          <p class="note">%s</p>\n' % f["note"] if f.get("note") else ""
+        if url and f.get("t"):
+            stamp = '<a class="t" href="%s" target="_blank" rel="noopener">%s</a>' % (
+                esc(deep_link(url, f.get("t", ""))), esc(f.get("t", "")))
+        else:
+            stamp = '<span class="t">%s</span>' % esc(f.get("t", ""))
         out.append(
             '      <div class="fig">\n'
             '        <div class="side">\n'
-            '          <span class="t">%s</span>%s\n'
+            '          %s%s\n'
             '        </div>\n'
             '        <div class="body">\n'
             '          <p class="what">%s</p>\n'
             '          <p class="read">%s</p>\n'
             '%s'
             '        </div>\n'
-            '      </div>\n' % (esc(f.get("t", "")), kind, f.get("what", ""), f.get("read", ""), note)
+            '      </div>\n' % (stamp, kind, f.get("what", ""), f.get("read", ""), note)
         )
     return '    <div class="figs">\n%s    </div>\n' % "".join(out)
 
@@ -256,9 +269,9 @@ def section_html(s, url=""):
     if s.get("cards"):
         body += '    <div class="classes">\n%s    </div>\n' % "".join(card_html(c) for c in s["cards"])
     if s.get("quotes"):
-        body += quotes_html(s["quotes"])
+        body += quotes_html(s["quotes"], url)
     if s.get("figures"):
-        body += figures_html(s["figures"])
+        body += figures_html(s["figures"], url)
     if s.get("matrix"):
         body += matrix_html(s["matrix"])
     if s.get("depths"):

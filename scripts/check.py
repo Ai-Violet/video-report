@@ -102,18 +102,26 @@ def run(path):
     add("pass" if sec_ok else "warn", "章节数与体量匹配", detail)
 
     q_all = len(re.findall(r'<blockquote class="quote', html))
-    q_time = len(re.findall(r'<span class="t">原话 · \d{1,2}:\d{2}', html))
+    q_time = len(re.findall(r'<(?:span|a)[^>]*class="t"[^>]*>原话 · \d{1,2}:\d{2}', html))
+    q_jump = len(re.findall(r'<blockquote class="quote[^"]*">\s*<a class="t" href="[^"]*[?&#]t=', html))
     if q_all:
         add("pass" if q_time == q_all else "warn", "原话都带时间码",
             "%d 条原话，%d 条有时间码" % (q_all, q_time))
+        if q_time:
+            add("pass" if q_jump == q_time else "warn", "原话时间码能跳回原片",
+                "%d 条带码，%d 条可点（应为 <a class=\"t\" href=\"…?t=秒\">）" % (q_time, q_jump))
     add("pass" if q_all >= T["quote"] else "warn", "原片原话（%s 级）" % tier,
         "%d 条（建议 ≥%d）：贴回原片才不像二手转述" % (q_all, T["quote"]))
 
     n_fig = len(re.findall(r'<div class="fig">', html))
     if n_fig:
-        f_time = len(re.findall(r'<div class="fig">\s*<div class="side">\s*<span class="t">\d{1,2}:\d{2}', html))
+        f_time = len(re.findall(r'<div class="fig">\s*<div class="side">\s*<(?:span|a)[^>]*class="t"[^>]*>', html))
+        f_jump = len(re.findall(r'<div class="fig">\s*<div class="side">\s*<a class="t" href="[^"]*[?&#]t=', html))
         add("pass" if f_time == n_fig else "warn", "原片图文都带时间码",
             "%d 张图，%d 张能对回原片" % (n_fig, f_time))
+        if f_time:
+            add("pass" if f_jump == f_time else "warn", "图文时间码能跳回原片",
+                "%d 张带码，%d 张可点" % (f_time, f_jump))
         f_kind = len(re.findall(r'<em class="kind">', html))
         add("pass" if f_kind >= n_fig else "warn", "图文都标了类型",
             "%d 张图，%d 张标了幻灯片/架构图/代码" % (n_fig, f_kind))

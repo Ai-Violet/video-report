@@ -34,9 +34,9 @@
 | 编号步骤 | `.steps .step` | 3 列网格，序号自动 01/02…；`.hit` 黄、`.bad` 红、`.up` 黑 | `sections[].steps[].state` |
 | 坑 | `.traps .trap .x` | 单栏流，红方块 ✕ + 2.5px 分隔线 | `sections[].traps` |
 | 术语 | `.gloss` | 两列，`▚` 红前缀 | `sections[].gloss` |
-| 章节轴 | `.chapters a.ch` | 白底整块，逐行「时间码墨块 + 章名 + 一句」；hover 整行变黄；链接跳原片 `?t=` | `sections[].chapters` |
-| 原片原话 | `.quote` | 白底卡，左侧 11px 红条，时间码红色等宽；`wide` 占两列 | `sections[].quotes` |
-| 原片图文 | `.fig` | 左侧 104px 纸色栏：墨块时间码 + 黄底方框类型；右侧「画面转写（灰）+ 读出（加粗，前缀红字）」；窄屏侧栏转横条 | `sections[].figures` |
+| 章节轴 | `.chapters a.ch` | 白底整块，逐行「时间码墨块 + 章名 + 一句」；hover 整行变黄；行尾 `::after` 一个 `▶` 明示可跳 | `sections[].chapters` |
+| 原片原话 | `.quote` | 白底卡，左侧 11px 红条，时间码红色等宽、渲染成带 `▶` 的 `a.t` 深链；`wide` 占两列 | `sections[].quotes` |
+| 原片图文 | `.fig` | 左侧 104px 纸色栏：墨块时间码（`a.t` 可跳）+ 黄底方框类型；右侧「画面转写（灰）+ 读出（加粗，前缀红字）」；窄屏侧栏转横条 | `sections[].figures` |
 | 速查表 | `.matrix` | 墨黑 caption 条 + 2.5px 网格；首列等宽粗体；窄屏横向滚动 | `sections[].matrix` |
 | 深入层 | `.deep` | `<details>` 折叠，summary 前 `+` 方块（打开变红 `−`），右侧小标 `tag`；展开区顶部 2.5px 墨线 | `sections[].depths` |
 | 页脚 | `footer .note .badge-line .src` | 左出处、右等宽元信息，黄底徽标行 | `footer` |
