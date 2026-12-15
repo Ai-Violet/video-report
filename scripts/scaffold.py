@@ -189,49 +189,65 @@ def chapters_html(items, url):
 
 
 def quotes_html(items, url=""):
-    """原话的时间码直接可点：跳到原片那一句。"""
+    """整张原话卡就是一个链接（和章节轴那几行同一种做法），不加按钮。"""
     out = []
     for q in items:
         cls = "quote wide" if q.get("wide") else "quote"
         t = esc(q.get("t", ""))
         if url and q.get("t"):
-            stamp = '<a class="t" href="%s" target="_blank" rel="noopener">原话 · %s</a>' % (
-                esc(deep_link(url, q.get("t", ""))), t)
+            out.append(
+                '      <a class="%s" href="%s" target="_blank" rel="noopener">\n'
+                '        <span class="t">原话 · %s</span>\n'
+                '        <p>%s</p>\n'
+                '        <span class="n">%s</span>\n'
+                '      </a>\n' % (cls, esc(deep_link(url, q.get("t", ""))), t,
+                                   q.get("text", ""), q.get("note", ""))
+            )
         else:
-            stamp = '<span class="t">原话 · %s</span>' % t
-        out.append(
-            '      <blockquote class="%s">\n'
-            '        %s\n'
-            '        <p>%s</p>\n'
-            '        <span class="n">%s</span>\n'
-            '      </blockquote>\n' % (cls, stamp, q.get("text", ""), q.get("note", ""))
-        )
+            out.append(
+                '      <blockquote class="%s">\n'
+                '        <span class="t">原话 · %s</span>\n'
+                '        <p>%s</p>\n'
+                '        <span class="n">%s</span>\n'
+                '      </blockquote>\n' % (cls, t, q.get("text", ""), q.get("note", ""))
+            )
     return '    <div class="quotes">\n%s    </div>\n' % "".join(out)
 
 
 def figures_html(items, url=""):
-    """图文的角标时间码也做成入口：跳回原片那一帧。"""
+    """整张图文卡就是一个链接：跳回原片那一帧。"""
     out = []
     for f in items:
         kind = '<em class="kind">%s</em>' % esc(f["kind"]) if f.get("kind") else ""
         note = '          <p class="note">%s</p>\n' % f["note"] if f.get("note") else ""
+        stamp = '<span class="t">%s</span>' % esc(f.get("t", ""))
         if url and f.get("t"):
-            stamp = '<a class="t" href="%s" target="_blank" rel="noopener">%s</a>' % (
-                esc(deep_link(url, f.get("t", ""))), esc(f.get("t", "")))
+            out.append(
+                '      <a class="fig" href="%s" target="_blank" rel="noopener">\n'
+                '        <div class="side">\n'
+                '          %s%s\n'
+                '        </div>\n'
+                '        <div class="body">\n'
+                '          <p class="what">%s</p>\n'
+                '          <p class="read">%s</p>\n'
+                '%s'
+                '        </div>\n'
+                '      </a>\n' % (esc(deep_link(url, f.get("t", ""))), stamp, kind,
+                                 f.get("what", ""), f.get("read", ""), note)
+            )
         else:
-            stamp = '<span class="t">%s</span>' % esc(f.get("t", ""))
-        out.append(
-            '      <div class="fig">\n'
-            '        <div class="side">\n'
-            '          %s%s\n'
-            '        </div>\n'
-            '        <div class="body">\n'
-            '          <p class="what">%s</p>\n'
-            '          <p class="read">%s</p>\n'
-            '%s'
-            '        </div>\n'
-            '      </div>\n' % (stamp, kind, f.get("what", ""), f.get("read", ""), note)
-        )
+            out.append(
+                '      <div class="fig">\n'
+                '        <div class="side">\n'
+                '          %s%s\n'
+                '        </div>\n'
+                '        <div class="body">\n'
+                '          <p class="what">%s</p>\n'
+                '          <p class="read">%s</p>\n'
+                '%s'
+                '        </div>\n'
+                '      </div>\n' % (stamp, kind, f.get("what", ""), f.get("read", ""), note)
+            )
     return '    <div class="figs">\n%s    </div>\n' % "".join(out)
 
 
