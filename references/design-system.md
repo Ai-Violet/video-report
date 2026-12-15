@@ -31,8 +31,9 @@
 | 分类卡 | `.cls` / `.cls.wide` | 白底 3px 描边 8px 硬阴影；hover 位移 −3px、阴影扩到 11px。普卡 1/3，宽卡 1/2 | `sections[].cards` |
 | 代码块 | `.codeblock .code-bar pre` | 墨黑底 + 3px 墨黑描边 + 浅灰硬阴影；顶部文件名条带红点。`k` 纸白粗体、`v` 红、`p` 灰、`c` 灰斜体、`q` 黄。代码必须严格符合该格式真实语法，可直接解析，不留基础格式错误 | `cards[].codeblock` |
 | 轴 | `.axis .axis-bar` | 6 格光谱，`.mid` 黄、`.end` 红反白 | `sections[].axis` |
-| 编号步骤 | `.steps .step` | 3 列网格，序号自动 01/02…；`.hit` 黄、`.bad` 红、`.up` 黑 | `sections[].steps[].state` |
-| 坑 | `.traps .trap .x` | 单栏流，红方块 ✕ + 2.5px 分隔线 | `sections[].traps` |
+| 编号步骤 | `.steps .step` / `a.step` | 3 列网格，序号自动 01/02…；`.hit` 黄、`.bad` 红、`.up` 黑。带 `t` 时整张卡是深链（hover 左上位移 2px），行内挂一个细框时间码 | `sections[].steps[].state/t` |
+| 坑 | `.traps .trap .x` / `a.trap` | 单栏流，红方块 ✕ + 2.5px 分隔线；带 `t` 时整张卡是深链（hover 变黄） | `sections[].traps[].t` |
+| 时间码小签 | `.tt` | 墨黑系细框小方签：10px 等宽、`1.5px` 同色描边、挂在标题尾巴；`.bad` 反白、`.up` 转黄 | `steps[].t` / `traps[].t` |
 | 术语 | `.gloss` | 两列，`▚` 红前缀 | `sections[].gloss` |
 | 章节轴 | `.chapters a.ch` | 白底整块，逐行「时间码墨块 + 章名 + 一句」；**一行就是一个 `<a>`**，hover 整行变黄，不挂任何按钮 | `sections[].chapters` |
 | 原片原话 | `.quote` / `a.quote` | 白底卡，左侧 11px 红条，时间码红色等宽；整张卡是深链，hover 左上位移 2px、红条转墨；`wide` 占两列 | `sections[].quotes` |

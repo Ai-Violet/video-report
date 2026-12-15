@@ -149,6 +149,12 @@ def run(path):
         dead = [h for h in ch if h in ("", "#")]
         add("pass" if not dead else "warn", "章节轴能跳回原片", "%d 个入口，%d 个没有链接" % (len(ch), len(dead)))
 
+    tt = len(re.findall(r'<span class="tt">\d{1,2}:\d{2}</span>', html))
+    if tt:
+        linked = len(re.findall(r'<a class="(?:step|trap)[^"]*" href="[^"]*[?&#]t=', html))
+        add("pass" if linked == tt else "warn", "步骤 / 坑的时间码能跳回原片",
+            "%d 处时间码，%d 张整卡可点（带 t 的步骤与坑应该是 <a>）" % (tt, linked))
+
     strip = re.search(r'<dl class="metastrip">(.*?)</dl>', html, re.S)
     nlink = len(re.findall(r"<a\s", strip.group(1))) if strip else 0
     add("fail" if nlink < 2 else "pass", "metastrip 里作者与视频地址是链接",

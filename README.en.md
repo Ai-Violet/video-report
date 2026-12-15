@@ -135,6 +135,8 @@ Once installed, just talk to your assistant:
 | `send it to my phone` / `export as image` | Turns the report into a long image or PDF, readable on a phone |
 | `rebuild the shelf` | Reorganises the whole shelf |
 
+The lookup request needs no page opened first: it searches titles, tags, keywords, section names, the one-line summary, descriptions and channel names, then answers "how many hits, where they matched, which report to open" — and says so plainly when there is nothing.
+
 ---
 
 ## What it insists on

@@ -29,6 +29,17 @@ SKIP = {"00-总台.md", "99-工作流.md", "00-书架.md", "复习队列.md"}
 
 # ---------------- 解析笔记 ----------------
 
+def unquote(v):
+    """frontmatter 里带冒号/井号的值会套双引号，读回来要去掉引号并还原转义。"""
+    v = str(v).strip()
+    if len(v) >= 2 and v[0] == v[-1] and v[0] in "'\"":
+        body = v[1:-1]
+        if v[0] == "'":
+            return body.replace("''", "'")
+        return body.replace('\\"', '"').replace("\\\\", "\\")
+    return v
+
+
 def frontmatter(raw):
     m = re.match(r"^---\n(.*?)\n---\n?", raw, re.S)
     if not m:
@@ -39,16 +50,16 @@ def frontmatter(raw):
         if re.match(r"^\s+-\s+", line) and key:
             data.setdefault(key, [])
             if isinstance(data[key], list):
-                data[key].append(line.strip()[2:].strip())
+                data[key].append(unquote(line.strip()[2:].strip()))
             continue
         mm = re.match(r"^([\w\u4e00-\u9fa5]+):\s*(.*)$", line)
         if mm:
             key = mm.group(1)
             val = mm.group(2).strip()
             if val.startswith("[") and val.endswith("]"):
-                data[key] = [v.strip().strip("'\"") for v in val[1:-1].split(",") if v.strip()]
+                data[key] = [unquote(v) for v in val[1:-1].split(",") if v.strip()]
             elif val:
-                data[key] = val
+                data[key] = unquote(val)
             else:
                 data[key] = []
     return data, raw[m.end():]
@@ -374,27 +385,90 @@ def dashboard_md(items, today, path):
     return path
 
 
+def build(vault, today=None):
+    """扫库 → 书架 + 索引 + 总台。run.py 直接调用，不必再起一个进程。"""
+    today = parse_date(today) if isinstance(today, str) else (today or dt.date.today())
+    items = load(vault)
+    shelf = os.path.join(vault, "00-书架.html")
+    io.open(shelf, "w", encoding="utf-8", newline="\n").write(shelf_html(items, today, vault))
+    idx = os.path.join(vault, "_索引.json")
+    io.open(idx, "w", encoding="utf-8", newline="\n").write(json.dumps(
+        {"updated": today.isoformat(), "count": len(items), "books": items}, ensure_ascii=False, indent=2))
+    dash = dashboard_md(items, today, os.path.join(vault, "00-总台.md"))
+    return {"shelf": shelf, "index": idx, "dashboard": dash, "count": len(items), "items": items}
+
+
+# ---------------- 找书：「我以前是不是看过讲 DNS 的视频」 ----------------
+
+def search(items, query):
+    """在标题 / 关键词 / 标签 / 章节名 / 一句话 / 简介 里找，返回命中位置。"""
+    q = (query or "").strip().lower()
+    if not q:
+        return []
+    hits = []
+    for b in items:
+        where = []
+        if q in (b["title"] or "").lower():
+            where.append("标题")
+        kws = [k for k in (b["keywords"] or []) if q in k.lower()]
+        if kws:
+            where.append("关键词 %s" % "、".join(kws))
+        tags = [t for t in (b["tags"] or []) if q in t.lower()]
+        if tags:
+            where.append("标签 %s" % "、".join(tags))
+        hs = [h for h in (b["headings"] or []) if q in h.lower()]
+        if hs:
+            where.append("章节「%s」" % "」·「".join(hs[:3]))
+        if q in (b["thesis"] or "").lower():
+            where.append("一句话")
+        if q in (b["description"] or "").lower():
+            where.append("简介")
+        if q in (b["author"] or "").lower():
+            where.append("UP 主")
+        if where:
+            hits.append({"book": b, "where": where, "score": len(where)})
+    hits.sort(key=lambda h: (h["score"], h["book"]["collected"] or ""), reverse=True)
+    return hits
+
+
 def main():
     ap = argparse.ArgumentParser(description="知识库 → 书架页 + 索引 + 总台自动重排")
     ap.add_argument("vault")
     ap.add_argument("--today", help="书架的更新日期，默认今天（YYYY-MM-DD）")
+    ap.add_argument("--find", help="按关键词找书，不写文件；例：--find DNS")
+    ap.add_argument("--json", action="store_true", help="配合 --find 输出 JSON")
     ap.add_argument("--quiet", action="store_true")
     a = ap.parse_args()
     if not os.path.isdir(a.vault):
         sys.exit("找不到知识库目录：%s" % a.vault)
-    today = parse_date(a.today) or dt.date.today()
-    items = load(a.vault)
 
-    shelf = os.path.join(a.vault, "00-书架.html")
-    io.open(shelf, "w", encoding="utf-8", newline="\n").write(shelf_html(items, today, a.vault))
-    idx = os.path.join(a.vault, "_索引.json")
-    io.open(idx, "w", encoding="utf-8", newline="\n").write(json.dumps(
-        {"updated": today.isoformat(), "count": len(items), "books": items}, ensure_ascii=False, indent=2))
-    dash = dashboard_md(items, today, os.path.join(a.vault, "00-总台.md"))
+    if a.find:
+        items = load(a.vault)
+        hits = search(items, a.find)
+        if a.json:
+            print(json.dumps([{"title": h["book"]["title"], "where": h["where"],
+                               "category": h["book"]["category"],
+                               "collected": h["book"]["collected"],
+                               "report": h["book"]["report"],
+                               "headings": h["book"]["headings"]} for h in hits],
+                             ensure_ascii=False, indent=2))
+        elif not hits:
+            print("库里还没有讲「%s」的视频。" % a.find)
+        else:
+            print("「%s」命中 %d 本：" % (a.find, len(hits)))
+            for h in hits:
+                b = h["book"]
+                print("  · %s（%s · %s）— %s" % (b["title"], b["category"], b["collected"] or "无日期",
+                                                "；".join(h["where"])))
+                if b["report"]:
+                    print("    报告：%s" % b["report"])
+        return 0
+
+    res = build(a.vault, a.today)
     if not a.quiet:
-        print("书架 → %s（%d 本）" % (shelf, len(items)))
-        print("索引 → %s" % idx)
-        print("总台 → %s" % (dash if dash else "跳过（没找到 vr 标记块）"))
+        print("书架 → %s（%d 本）" % (res["shelf"], res["count"]))
+        print("索引 → %s" % res["index"])
+        print("总台 → %s" % (res["dashboard"] if res["dashboard"] else "跳过（没找到 vr 标记块）"))
     return 0
 
 

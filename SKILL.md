@@ -22,6 +22,9 @@ description: Video-Report · 把一段视频（B 站、YouTube、抖音、本地
 | `python scripts/check.py 报告.html` | 按体量分级质检，退出码 0 才算可交付 |
 | `python scripts/run.py <spec.json> --out 报告.html --md 笔记.md --vault <库根>` | **一条命令跑完**：出稿 → 质检 → 刷书架 / 索引 / 总台 |
 | `python scripts/library.py "<知识库根目录>"` | 全库 → `00-书架.html` + `_索引.json` + 重写总台的四个标记块 |
+| `python scripts/library.py "<库根>" --find DNS` | 库里查书：标题 / 关键词 / 标签 / 章节名 / 一句话 / 简介 / 作者七处匹配，按命中数排序 |
+
+`run.py` 的开关：`--strict`（有 `⚠` 也退出码 1）、`--time`（打印各阶段耗时）、`--find 词`（不落库，只查书）、`--quiet`、`--no-check`、`--today YYYY-MM-DD`。
 
 顺序：`prepare` → 写 spec → `run.py`（一次出稿、质检、落库）→ `coverage.py` 补漏 → 需要看渲染时再 `shot.py`。没字幕或画面里有图文，先插一步 `visuals.py`。
 
@@ -42,7 +45,8 @@ description: Video-Report · 把一段视频（B 站、YouTube、抖音、本地
 | --- | --- | --- |
 | `入库 <链接>` / `整理到知识库 <链接>` | 第 1–5 步全流程 | 报告 + 笔记 + 总台一行 + 书架刷新 |
 | `只做报告 <链接>` | 只跑第 1–4 步 | 单页 HTML，不建笔记、不动总台 |
-| `我以前看过讲 X 的视频` / `重建书架` | `library.py` + `_索引.json` | 定位到具体一篇与对应章节 |
+| `重建书架` / 只改了笔记 | `library.py <库根>` | 重排 `00-书架.html`、`_索引.json`、总台 |
+| `我以前看过讲 X 的视频` | `run.py --find X`（或 `library.py <库根> --find X`） | 命中几本、命中在哪几处、点哪份报告 |
 
 **为什么笔记也要进书架**：报告解决「这次看懂」，书架解决「以后找得到」。两样缺一个，库就退化成收藏夹。整理日期留在报告元信息条、笔记 frontmatter 和书架卡片上，方便按时间回溯。细则见 `references/knowledge-system.md`；目录与字段约定见 `references/vault-integration.md`。
 
@@ -56,7 +60,7 @@ python scripts/minutes/social_video_to_minutes.py "<url>" --run-lark
 
 - 认 `artifact-<文件名>-<minute_token>/transcript.txt`。helper 返回的 `transcript_file` 可能指向上一次的旧产物，用 `minute_token` 对一遍。
 - 字幕是口播转写，专有名词常错（TOML 会被写成 "Tomail"）。**以画面与常识为准**；`prepare.py` 列出的"专名"正是要你去核。
-- **时间码一定要留，而且要能点**：章节轴、原话、图文的每一处时间码都会自动接成原片深链（B 站 `?t=秒`、YouTube `&t=秒`、其它 `#t=秒`），点一下就跳回那一段。报告里不该出现「死的时间码」——读者看到 04:27 却跳不过去，等于让他自己去拖进度条。
+- **时间码一定要留，而且要能点**：章节轴、原话、图文、编号步骤、坑的每一处时间码都会自动接成原片深链（B 站 `?t=秒`、YouTube `&t=秒`、其它 `#t=秒`），点一下就跳回那一段。报告里不该出现「死的时间码」——读者看到 04:27 却跳不过去，等于让他自己去拖进度条。步骤和坑带 `t` 时，整张卡就是一个链接（不是卡片旁边挂个小按钮）。
 
 **没有字幕时不硬撑，按四级阶梯取文本**（细则见 `references/visual-source.md`）：平台字幕 → 本机 ASR → 画面文字（抽帧转写）→ 用户给的文稿。证据等级：字幕原文 > 画面上的字 > ASR > 推断；指不回上一级的句子删掉。纯录屏、代码演示这类「只有画面」的片子，画面文字就是主文本，不要再假装有原话。
 

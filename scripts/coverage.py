@@ -99,8 +99,6 @@ def main():
     for p in (a.transcript, a.target):
         if not os.path.exists(p):
             sys.exit("找不到文件：%s" % p)
-    if not os.path.exists(a.transcript):
-        sys.exit("找不到字幕：%s" % a.transcript)
 
     r = run(a.transcript, a.target)
     t_ok, t_all, t_miss, r_term = r["terms"]

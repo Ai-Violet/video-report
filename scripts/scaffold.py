@@ -28,6 +28,7 @@ TEMPLATE = os.path.join(ASSETS, "report-template.html")
 
 PALETTE = {"#111010", "#F7F3E8", "#FFFFFF", "#E5432E", "#FFE24B", "#5B574E", "#3D3A34", "#C9C1B2"}
 STATES = {"": "", "hit": " hit", "bad": " bad", "up": " up"}
+_TPL = {}
 
 # 体量分级：报告该有多厚，由原片时长决定，不由模板页数决定。
 # sec=章节数区间；chars=正文汉字区间；screens=屏数上限；traps/quotes/depths/matrix/cards=各块条数区间
@@ -145,28 +146,40 @@ def axis_html(a):
     ) % (esc(label[0]), esc(label[1]), "".join(bar), a.get("foot", ""))
 
 
-def steps_html(items):
+def steps_html(items, url=""):
+    """带时间码的步骤，整张卡也是链接；时间码做成 h4 尾巴上的小字。"""
     out = []
     for s in items:
-        out.append(
-            '      <div class="step%s"><span class="n"></span><div><h4>%s</h4><p>%s</p></div></div>\n'
-            % (STATES.get(s.get("state", ""), ""), esc(s.get("h", "")), s.get("p", ""))
-        )
+        cls = "step%s" % STATES.get(s.get("state", ""), "")
+        t = str(s.get("t", "") or "").strip()
+        stamp = '<span class="tt">%s</span>' % esc(t) if t else ""
+        inner = '<span class="n"></span><div><h4>%s%s</h4><p>%s</p></div>' % (
+            esc(s.get("h", "")), stamp, s.get("p", ""))
+        if url and t:
+            out.append('      <a class="%s" href="%s" target="_blank" rel="noopener">%s</a>\n'
+                       % (cls, esc(deep_link(url, t)), inner))
+        else:
+            out.append('      <div class="%s">%s</div>\n' % (cls, inner))
     return '    <div class="steps">\n%s    </div>\n' % "".join(out)
 
 
-def traps_html(items):
+def traps_html(items, url=""):
+    """带时间码的坑，整行也是链接：点一下就回到那个坑发生的时刻。"""
     out = []
     for t in items:
         h = esc(t.get("h", ""))
         if t.get("code"):
             h = h.replace(esc(t["code"]), "<code>%s</code>" % esc(t["code"]))
-        out.append(
-            '      <div class="trap"><span class="x">✕</span><div>\n'
-            '        <h4>%s</h4>\n'
-            '        <p>%s</p>\n'
-            '      </div></div>\n' % (h, t.get("p", ""))
-        )
+        stamp = str(t.get("t", "") or "").strip()
+        if stamp:
+            h = '%s<span class="tt">%s</span>' % (h, esc(stamp))
+        body = ('<span class="x">✕</span><div>\n        <h4>%s</h4>\n'
+                '        <p>%s</p>\n      </div>' % (h, t.get("p", "")))
+        if url and stamp:
+            out.append('      <a class="trap" href="%s" target="_blank" rel="noopener">%s</a>\n'
+                       % (esc(deep_link(url, stamp)), body))
+        else:
+            out.append('      <div class="trap">%s</div>\n' % body)
     return '    <div class="traps">\n%s    </div>\n' % "".join(out)
 
 
@@ -295,9 +308,9 @@ def section_html(s, url=""):
     if s.get("axis"):
         body += axis_html(s["axis"])
     if s.get("steps"):
-        body += steps_html(s["steps"])
+        body += steps_html(s["steps"], url)
     if s.get("traps"):
-        body += traps_html(s["traps"])
+        body += traps_html(s["traps"], url)
     if s.get("gloss"):
         body += gloss_html(s["gloss"])
     return (
@@ -433,9 +446,16 @@ def render(spec):
     return body + rail_html(m, secs) + script_of(TEMPLATE)
 
 
+def template(path=None):
+    """模板只读一次：一次 run.py 里要出 HTML、取 CSS、取脚本，重复读盘没必要。"""
+    p = path or TEMPLATE
+    if p not in _TPL:
+        _TPL[p] = io.open(p, encoding="utf-8").read()
+    return _TPL[p]
+
+
 def script_of(tpl_path):
-    tpl = io.open(tpl_path, encoding="utf-8").read()
-    m = re.search(r"<script>.*?</script>", tpl, re.S)
+    m = re.search(r"<script>.*?</script>", template(tpl_path), re.S)
     return m.group(0) + "\n</body>\n</html>\n"
 
 
@@ -451,8 +471,7 @@ def icon_letter(m):
 
 
 def build_html(spec):
-    tpl = io.open(TEMPLATE, encoding="utf-8").read()
-    head = tpl.split("<body>")[0]
+    head = template().split("<body>")[0]
     title = spec["meta"].get("全标题") or spec["meta"].get("主词", "")
     head = re.sub(r"<title>.*?</title>", "<title>%s · 速读报告</title>" % esc(title), head)
     head = head.replace("{{图标字}}", esc(icon_letter(spec["meta"])))
@@ -466,28 +485,39 @@ def md_cell(s):
     return plain(s).replace("|", "/")
 
 
+def yaml_q(s):
+    """frontmatter 里的字符串：带冒号 / 井号 / 引号 / 方括号就先套双引号，
+    否则 Obsidian 会把「Vibe Coding：术语」这行标题截断，书架也就读不到。"""
+    s = str(s or "").strip()
+    if not s:
+        return '""'
+    if re.search(r'[:#\[\]{}",\n\t]', s) or s[0] in "-?&*!|>'%@`" or s != s.strip():
+        return '"%s"' % s.replace("\\", "\\\\").replace('"', '\\"')
+    return s
+
+
 def build_note(spec):
     m = spec["meta"]
     title = m.get("全标题") or m.get("主词", "")
     lines = [
         "---",
-        "title: %s" % title,
-        "source: %s" % m.get("视频链接", ""),
-        "bvid: %s" % m.get("编号", ""),
-        "author: %s" % m.get("作者", ""),
-        "duration: %s" % m.get("时长", ""),
-        "category: %s" % m.get("分类", ""),
-        "collected: %s" % m.get("日期", ""),
+        "title: %s" % yaml_q(title),
+        "source: %s" % yaml_q(m.get("视频链接", "")),
+        "bvid: %s" % yaml_q(m.get("编号", "")),
+        "author: %s" % yaml_q(m.get("作者", "")),
+        "duration: %s" % yaml_q(m.get("时长", "")),
+        "category: %s" % yaml_q(m.get("分类", "")),
+        "collected: %s" % yaml_q(m.get("日期", "")),
         "tier: %s" % tier_of(m),
         "style: brutal",
     ]
     kws = m.get("关键词") or []
     if kws:
-        lines.append("keywords: [%s]" % ", ".join(kws))
+        lines.append("keywords: [%s]" % ", ".join(yaml_q(k) for k in kws))
     if m.get("简介"):
-        lines.append("description: %s" % plain(m["简介"]))
+        lines.append("description: %s" % yaml_q(plain(m["简介"])))
     if m.get("原标题") and m.get("原标题") != title:
-        lines.append("original_title: %s" % m["原标题"])
+        lines.append("original_title: %s" % yaml_q(m["原标题"]))
     lines += ["tags:", "  - 视频笔记"]
     for t in m.get("tags", []) or []:
         lines.append("  - %s" % t)
@@ -544,11 +574,13 @@ def build_note(spec):
             lines.append("")
         if s.get("steps"):
             for i, st in enumerate(s["steps"], 1):
-                lines.append("%d. **%s**：%s" % (i, plain(st.get("h", "")), plain(st.get("p", ""))))
+                at = "（%s）" % st["t"] if st.get("t") else ""
+                lines.append("%d. **%s**%s：%s" % (i, plain(st.get("h", "")), at, plain(st.get("p", ""))))
             lines.append("")
         if s.get("traps"):
             for t in s["traps"]:
-                lines.append("- **%s**：%s" % (plain(t.get("h", "")), plain(t.get("p", ""))))
+                at = "（%s）" % t["t"] if t.get("t") else ""
+                lines.append("- **%s**%s：%s" % (plain(t.get("h", "")), at, plain(t.get("p", ""))))
             lines.append("")
         if s.get("gloss"):
             for k, v in s["gloss"]:
@@ -620,6 +652,19 @@ def validate(spec):
                 warn.append("图文 %s 没有画面转写：图里写了什么必须落成文字" % f.get("t"))
             if not (f.get("read") or "").strip():
                 warn.append("图文 %s 没有解读：转写不是目的，要说这张图改变了什么判断" % f.get("t"))
+        for st in s.get("steps") or []:
+            if st.get("t") and not re.match(r"^\d{1,2}:\d{2}", str(st["t"])):
+                warn.append("步骤「%s」时间码写法不对（形如 03:12）" % plain(st.get("h", ""))[:12])
+        for tp in s.get("traps") or []:
+            if tp.get("t") and not re.match(r"^\d{1,2}:\d{2}", str(tp["t"])):
+                warn.append("坑「%s」时间码写法不对（形如 06:40）" % plain(tp.get("h", ""))[:12])
+
+    if not m.get("视频链接"):
+        stamps = sum(len(s.get("quotes") or []) + len(s.get("figures") or [])
+                     + len(s.get("steps") or []) + len(s.get("traps") or [])
+                     + len(s.get("chapters") or []) for s in secs)
+        if stamps:
+            warn.append("meta.视频链接 为空：%d 处时间码只能显示、点不动" % stamps)
 
     rec = spec.get("recall") or []
     if rec:
@@ -635,6 +680,35 @@ def validate(spec):
     return warn
 
 
+def build(spec_path, out=None, md=None, quiet=False):
+    """spec.json → 报告 / 笔记。给 run.py 直接调用，省掉一次解释器启动。"""
+    spec = json.load(io.open(spec_path, encoding="utf-8"))
+    warns = validate(spec)
+    res = {"html": None, "md": None, "warns": warns, "kb": 0.0}
+    if not quiet:
+        for w in warns:
+            print("⚠ %s" % w)
+
+    need_html = out or not md
+    html = build_html(spec) if need_html else ""
+    if out:
+        os.makedirs(os.path.dirname(os.path.abspath(out)) or ".", exist_ok=True)
+        io.open(out, "w", encoding="utf-8", newline="\n").write(html)
+        res["html"] = out
+        res["kb"] = len(html.encode("utf-8")) / 1024.0
+        if not quiet:
+            print("HTML → %s（%.1f KB）" % (out, res["kb"]))
+    if md:
+        os.makedirs(os.path.dirname(os.path.abspath(md)) or ".", exist_ok=True)
+        io.open(md, "w", encoding="utf-8", newline="\n").write(build_note(spec))
+        res["md"] = md
+        if not quiet:
+            print("笔记 → %s" % md)
+    if not out and not md:
+        sys.stdout.write(html)
+    return res
+
+
 def main():
     ap = argparse.ArgumentParser(description="规格 JSON → 新粗野版报告 HTML / 笔记")
     ap.add_argument("spec")
@@ -642,25 +716,8 @@ def main():
     ap.add_argument("--md", help="同时输出 Obsidian 笔记")
     ap.add_argument("--quiet", action="store_true")
     a = ap.parse_args()
-
-    spec = json.load(io.open(a.spec, encoding="utf-8"))
-    warn = validate(spec)
-    if not a.quiet:
-        for w in warn:
-            print("⚠ %s" % w)
-
-    html = build_html(spec)
-    if a.out:
-        os.makedirs(os.path.dirname(os.path.abspath(a.out)) or ".", exist_ok=True)
-        io.open(a.out, "w", encoding="utf-8", newline="\n").write(html)
-        print("HTML → %s（%.1f KB）" % (a.out, len(html.encode("utf-8")) / 1024.0))
-    if a.md:
-        os.makedirs(os.path.dirname(os.path.abspath(a.md)) or ".", exist_ok=True)
-        io.open(a.md, "w", encoding="utf-8", newline="\n").write(build_note(spec))
-        print("笔记 → %s" % a.md)
-    if not a.out and not a.md:
-        sys.stdout.write(html)
-    return 1 if any("缺字段" in w for w in warn) else 0
+    res = build(a.spec, a.out, a.md, a.quiet)
+    return 1 if any("缺字段" in w for w in res["warns"]) else 0
 
 
 if __name__ == "__main__":

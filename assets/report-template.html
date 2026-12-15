@@ -167,6 +167,14 @@ h2 em{font-style:normal;background:var(--red);color:var(--white);padding:0 7px}
 .trap p b{color:var(--ink);font-weight:900}
 .trap p i{font-style:normal;color:var(--red);font-weight:900}
 
+/* 步骤 / 坑 带时间码时，整张卡也是一个 <a>：行内只多一个小时间码，不加按钮 */
+a.step,a.trap{color:inherit;text-decoration:none;transition:transform .12s linear,box-shadow .12s linear}
+a.step:hover{transform:translate(-2px,-2px);box-shadow:8px 8px 0 var(--ink)}
+a.trap:hover{background:var(--yellow)}
+.tt{display:inline-block;font-family:var(--mono);font-size:10px;letter-spacing:.06em;color:var(--red);margin-left:8px;padding:0 4px;border:1.5px solid currentColor;vertical-align:1px}
+.step.bad .tt{color:var(--white)}
+.step.up .tt{color:var(--yellow)}
+
 /* ---------- 术语 ---------- */
 .gloss{display:grid;grid-template-columns:1fr 1fr;gap:0;border:var(--bd);background:var(--white);box-shadow:var(--hard)}
 .gloss div{padding:16px 20px;border-bottom:2.5px solid var(--ink)}
