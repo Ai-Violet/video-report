@@ -11,7 +11,7 @@ description: Video-Report · 把一段视频（B 站、YouTube、抖音、本地
 
 ## 工具链
 
-六个脚本，只用标准库，不动用户环境：
+七个脚本，只用标准库，不动用户环境：
 
 | 命令 | 作用 |
 | --- | --- |
@@ -20,9 +20,12 @@ description: Video-Report · 把一段视频（B 站、YouTube、抖音、本地
 | `python scripts/visuals.py <帧目录> --transcript 字幕.txt --out 工作表.md` | 抽帧对齐：帧 + 最近一句口播 → 待填的图文表（没字幕时靠它立骨架） |
 | `python scripts/scaffold.py <spec.json> --out 报告.html --md 笔记.md` | 规格 → 成稿 HTML + 笔记（导航、抽屉、图标、简介位、页脚全自动） |
 | `python scripts/check.py 报告.html` | 按体量分级质检，退出码 0 才算可交付 |
-| `python scripts/library.py "<知识库根目录>"` | 全库 → `00-书架.html` + `_索引.json` |
+| `python scripts/run.py <spec.json> --out 报告.html --md 笔记.md --vault <库根>` | **一条命令跑完**：出稿 → 质检 → 刷书架 / 索引 / 总台 |
+| `python scripts/library.py "<知识库根目录>"` | 全库 → `00-书架.html` + `_索引.json` + 重写总台的四个标记块 |
 
-顺序：`prepare` → 写 spec → `scaffold` → `coverage` 补漏 → `check` → `shot.py` 看渲染 → `library.py` 更新书架。没字幕或画面里有图文，先插一步 `visuals.py`。
+顺序：`prepare` → 写 spec → `run.py`（一次出稿、质检、落库）→ `coverage.py` 补漏 → 需要看渲染时再 `shot.py`。没字幕或画面里有图文，先插一步 `visuals.py`。
+
+**别把简单的事拆成六次调用**：一次 `run.py` 顶替 scaffold + check + library 三个来回，模型只读一行结论，省下的就是等待时间。质检出 `✗` 才回去改 spec 重跑；`⚠` 是提示，不影响交付。
 
 ## 知识库体系：一个视频在库里的一生
 
@@ -119,10 +122,17 @@ python scripts/scaffold.py spec.json --out "<知识库>/<分类>/<标题>-速读
 - 打印 `⚠` 就按提示改 spec；体量与章节数不匹配的提示优先处理。
 - 出现非白名单色值说明你写死了样式：只改 `assets/report-template.html` 的 token，不要单篇手改。
 
-## 第 5 步：更新总台与书架
+## 第 5 步：落库（一条命令，不要手改总台）
 
-1. `00-总台.md`「全部视频」表加一行，分类收录数 +1，新标签补进标签区（规则见 `references/vault-integration.md`）。
-2. 跑一次 `python scripts/library.py "<知识库根目录>"`，书架与索引一起刷新。
+```bash
+python scripts/run.py spec.json --out "<库>/<分类>/<标题>-速读报告.html" --md "<库>/<分类>/<标题>.md" --vault "<库根>"
+```
+
+出稿、质检、书架、索引、总台**一次做完**。总台的统计行、分类表、标签区、全部视频表都由 `library.py` 按库内笔记重写，**不需要你加行、也不需要你补标签**——手写那一步就是最慢也最容易忘的地方。
+
+- 总台里只有四对注释标记（`<!--vr:stats-->` `<!--vr:cats-->` `<!--vr:tags-->` `<!--vr:table-->`）之间的内容是生成的，标记块外的文字脚本不碰。
+- 新分类第一次出现时，分类表会自动多一行；「预留分类」那段注释是给人看的，手动划掉即可，不影响生成。
+- 只改了一篇笔记（换标题、改关键词）时，不用重出报告：`python scripts/library.py "<库根>"` 单独刷一次就行。
 
 ## 第 6 步：交付前自检
 
@@ -140,6 +150,21 @@ python <html skill>/scripts/shot.py 报告.html        # 期望 STATUS: OK / con
 1. **发笔记 `.md`**：Obsidian 手机端 / 任意 Markdown 阅读器直接看，天然适合小屏，零转换。
 2. **出 PNG 长图**：用 html Skill 的 `shot.py` 截报告（自带切片），发图即可，微信里就能看。
 3. **出 PDF**：模板自带打印样式（隐藏导航、展开折叠层），浏览器打开报告 → 打印 → 另存为 PDF 即可；需要自动化时同样走 `shot.py` 所在浏览器的打印接口。
+
+## 快慢：什么该花时间，什么不该
+
+一份报告慢，几乎从不是「写得多」，而是**来回太多**。按这个顺序自查：
+
+| 环节 | 常见浪费 | 做法 |
+| --- | --- | --- |
+| 取字幕 | 反复重试、把整段字幕贴进上下文 | 拿到 `transcript.txt` 就只读 `prepare.py` 的骨架，原文按段取 |
+| 读规则 | 每次开工把 6 份 references 全读一遍 | 只在撞到问题时读对应那一份 |
+| 写 spec | 边写边想结构，改三遍 | 先定体量与章节，一次写完再跑 |
+| 出稿质检 | scaffold、check、library 分三次调用 | 一次 `run.py` |
+| 视觉复核 | 每篇都截图逐屏看 | S/M 级只在交付前看一次；L/XL 才建议复核 |
+| 落库 | 手改总台表格 | 不需要了 |
+
+S 级短片（≤4 分钟）的合理预期是**两三分钟**：读骨架 → 写 spec → `run.py` → 交付。L 级要写 3000 字以上、还要核对原话与时间码，慢是必然的，但慢在「写」，不该慢在流程。
 
 ## 反模式
 

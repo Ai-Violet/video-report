@@ -291,8 +291,91 @@ def shelf_html(items, today, vault):
     return tpl
 
 
+# ---------------- 总台（自动重写标记块） ----------------
+
+def tag_kind(t):
+    """全小写 ASCII 当技术点（ini / dns），其余当主题（C++ / HTTP / 中文）。"""
+    return "tech" if (t.isascii() and t == t.lower()) else "topic"
+
+
+def _replace_block(raw, name, body):
+    start, end = "<!--vr:%s-->" % name, "<!--/vr:%s-->" % name
+    i, j = raw.find(start), raw.find(end)
+    if i < 0 or j < i:
+        return raw, False
+    return raw[:i + len(start)] + "\n" + body.strip("\n") + "\n" + raw[j:], True
+
+
+def dashboard_md(items, today, path):
+    """把总台里四个标记块按当前库重写。没有标记就不动这个文件。"""
+    if not os.path.exists(path):
+        return None
+    raw = io.open(path, encoding="utf-8").read()
+    if "<!--vr:stats-->" not in raw:
+        return None
+
+    cats = sorted({b["category"] for b in items})
+    tags = []
+    for b in items:
+        for t in b["tags"]:
+            if t not in tags:
+                tags.append(t)
+    topics = [t for t in tags if tag_kind(t) == "topic"]
+    techs = [t for t in tags if tag_kind(t) == "tech"]
+
+    stats = "**已收录 %d** · 分类 %d · 标签 %d · 最近更新 %s" % (
+        len(items), len(cats), len(tags), today.strftime("%Y-%m-%d"))
+
+    rows = ["| 分类 | 收录 | 都在讲什么 | 最新一篇 |", "| :-- | :-: | :-- | :-- |"]
+    for c in cats:
+        sub = [b for b in items if b["category"] == c]
+        kws = []                      # 轮着取，每本书先出第一个标签，避免被第一本占满
+        rank = 0
+        while len(kws) < 4 and rank < 8:
+            grew = False
+            for b in sub:
+                pool = b["tags"] or b["keywords"]
+                if rank < len(pool):
+                    k = pool[rank]
+                    if k not in kws and len(kws) < 4:
+                        kws.append(k)
+                        grew = True
+            if not grew:
+                break
+            rank += 1
+        last = max(sub, key=lambda b: b["collected"] or "")
+        stem = os.path.splitext(os.path.basename(last["path"]))[0]
+        rows.append("| **%s** `%s/` | %d | %s | [[%s]] |" % (
+            esc(c), esc(c), len(sub), " / ".join(kws[:4]) or "—", stem))
+
+    def chips(ts):
+        return " · ".join("[#%s](obsidian://search?query=tag:%s)" % (t, t.replace(" ", "%20")) for t in ts) or "—"
+
+    tag_block = "**主题** ｜ %s\n**技术点** ｜ %s\n**类型** ｜ [#视频笔记](obsidian://search?query=tag:视频笔记)" % (
+        chips(topics), chips(techs))
+
+    order = sorted(items, key=lambda b: (b["collected"] or "", b["title"]))
+    trows = ["| # | 标题 | UP 主 | 时长 | 分类 | 标签 | 收录 |",
+             "| :-: | :-- | :-- | :-: | :-- | :-- | :-- |"]
+    for i, b in enumerate(order, 1):
+        stem = os.path.splitext(os.path.basename(b["path"]))[0]
+        dur = re.split(r"\s*/\s*", b["duration"])[0].strip() if b["duration"] else ""
+        report = "[报告](%s)" % b["report"] if b["report"] else "报告缺"
+        trows.append("| %d | [[%s]] · [原片](%s) · %s | %s | %s | %s | %s | %s |" % (
+            i, stem, b["source"] or "#", report, esc(b["author"] or "—"), dur or "—",
+            esc(b["category"]), " / ".join(b["tags"][:5]) or "—", b["collected"] or "—"))
+
+    for name, body in (("stats", stats), ("cats", "\n".join(rows)),
+                       ("tags", tag_block), ("table", "\n".join(trows))):
+        raw, _ = _replace_block(raw, name, body)
+
+    raw = re.sub(r"(?m)^updated:\s*.*$", "updated: %s" % today.strftime("%Y-%m-%d"), raw, count=1)
+    io.open(path, "w", encoding="utf-8", newline="\n").write(raw)
+    return path
+
+
 def main():
-    ap = argparse.ArgumentParser(description="知识库 → 书架页 + 索引")
+    ap = argparse.ArgumentParser(description="知识库 → 书架页 + 索引 + 总台自动重排")
     ap.add_argument("vault")
     ap.add_argument("--today", help="书架的更新日期，默认今天（YYYY-MM-DD）")
     ap.add_argument("--quiet", action="store_true")
@@ -307,9 +390,11 @@ def main():
     idx = os.path.join(a.vault, "_索引.json")
     io.open(idx, "w", encoding="utf-8", newline="\n").write(json.dumps(
         {"updated": today.isoformat(), "count": len(items), "books": items}, ensure_ascii=False, indent=2))
+    dash = dashboard_md(items, today, os.path.join(a.vault, "00-总台.md"))
     if not a.quiet:
         print("书架 → %s（%d 本）" % (shelf, len(items)))
         print("索引 → %s" % idx)
+        print("总台 → %s" % (dash if dash else "跳过（没找到 vr 标记块）"))
     return 0
 
 

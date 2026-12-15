@@ -79,6 +79,8 @@ npx skills add Ai-Violet/video-report --skill video-report
 生成一页报告 + 一条笔记
         ↓
 放进分类文件夹，书架自动多一本书，记下收录日期
+        ↓
+总台的统计、分类表、标签、视频清单，跟着一起长出来
 ```
 
 两个设计上的坚持：
@@ -148,7 +150,7 @@ npx skills add Ai-Violet/video-report --skill video-report
 
 - `SKILL.md`：完整的工作流程与规则，AI 助手照着执行
 - `references/`：细则——报告该多厚、每种画面怎么读、笔记库怎么组织
-- `scripts/`：几个小工具——整理字幕、检查报告质量、刷新书架；只用 Python 自带功能，不装任何依赖
+- `scripts/`：几个小工具——整理字幕、检查报告质量、刷新书架；一条命令跑完全程，只用 Python 自带功能，不装任何依赖
 - `assets/`：唯一的版式模板和示例，所有报告长一个样
 
 </details>

@@ -79,6 +79,8 @@ Distils one conclusion first, then organises chapters in the video's own order
 Generates a one-page report + a note
         ↓
 Files them by category; the shelf gains a book, stamped with the collection date
+        ↓
+The dashboard's counts, category table, tags and video list grow along with it
 ```
 
 Two design commitments:
@@ -148,7 +150,7 @@ Once installed, just talk to your assistant:
 
 - `SKILL.md`: the full workflow and rules the AI assistant follows
 - `references/`: the details — how thick a report should be, how to read each kind of frame, how the note library is organised
-- `scripts/`: a few small tools — tidying transcripts, checking report quality, refreshing the shelf; Python standard library only, nothing to install
+- `scripts/`: a few small tools — tidying transcripts, checking report quality, refreshing the shelf; one command runs the whole chain, Python standard library only, nothing to install
 - `assets/`: the single layout template and examples, so every report looks the same
 
 </details>
