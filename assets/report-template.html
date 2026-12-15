@@ -356,6 +356,22 @@ header,section{scroll-margin-top:24px}
 .totop:active{transform:translate(3px,3px);box-shadow:2px 2px 0 var(--ink)}
 .totop:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 
+/* ---------- 转长图（右下角，零依赖，失败退回打印） ---------- */
+.snap{
+  position:fixed;right:16px;bottom:78px;z-index:61;
+  background:var(--ink);color:var(--paper);
+  border:3px solid var(--ink);box-shadow:4px 4px 0 var(--red);
+  padding:10px 12px;cursor:pointer;
+  font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.14em;line-height:1;
+  transition:transform .12s ease,box-shadow .12s ease,background .12s ease,color .12s ease;
+}
+.snap:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--red)}
+.snap:active{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--red)}
+.snap:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.snap[data-busy="1"]{background:var(--yellow);color:var(--ink);cursor:progress}
+.snap[data-done="1"]{background:var(--red);color:var(--white);letter-spacing:.06em}
+@media (max-width:640px){.snap{bottom:72px;right:12px;padding:9px 10px;font-size:10px}}
+
 /* ---------- 移动端目录抽屉（<1024px 时代替 rail） ---------- */
 .tabtoc{
   display:none;position:fixed;right:0;top:44%;z-index:62;
@@ -459,7 +475,7 @@ body.locked{overflow:hidden}
 @media print{
   body{background:#fff}
   .cls:hover{transform:none}
-  .tabtoc,.drawer,.scrim{display:none!important}
+  .tabtoc,.drawer,.scrim,.snap{display:none!important}
 }
 </style>
 </head>
@@ -678,6 +694,7 @@ body.locked{overflow:hidden}
 </nav>
 
 <button class="totop" id="totop" aria-label="回到顶部" title="回到顶部">↑</button>
+<button class="snap" id="snap" type="button" title="把整页导成一张长图，手机上直接看">▤转长图</button>
 
 <script>
 (function(){
@@ -782,6 +799,141 @@ body.locked{overflow:hidden}
   window.addEventListener('resize', function(){ measure(); onScroll(); });
   window.addEventListener('load', function(){ measure(); onScroll(); });
   measure(); onScroll();
+})();
+
+/* ---- 转长图：整页 → 一张 PNG（零依赖；画不出来就退回打印） ---- */
+(function(){
+  var btn = document.getElementById('snap');
+  if (!btn || !window.Promise || !window.XMLSerializer) return;
+
+  var IDLE = '▤转长图';
+  var TARGET = 2;          /* 想给到 2 倍，画面清楚 */
+  var IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) ||
+               (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var MAX_H = IS_IOS ? 16000 : 32000;        /* 单张画布高度上限 */
+  var MAX_AREA = IS_IOS ? 16700000 : 60000000; /* 单张画布像素上限：iPhone 只给到 1670 万，超了就白屏 */
+  var PAPER = '#F7F3E8';
+
+  function cssText(){
+    var out = '', i, j, rules;
+    for (i = 0; i < document.styleSheets.length; i++){
+      try { rules = document.styleSheets[i].cssRules; } catch (e) { rules = null; }
+      if (!rules) continue;
+      for (j = 0; j < rules.length; j++) out += rules[j].cssText + '\n';
+    }
+    if (!out){
+      var tags = document.getElementsByTagName('style');
+      for (i = 0; i < tags.length; i++) out += tags[i].textContent;
+    }
+    return out;
+  }
+
+  function svgOf(){
+    var de = document.documentElement;
+    var W = Math.max(de.clientWidth, de.scrollWidth), H = de.scrollHeight;
+    var cs = window.getComputedStyle(document.body);
+    var paper = cs.backgroundColor === 'rgba(0, 0, 0, 0)' ? PAPER : cs.backgroundColor;
+    var wrap = ['margin:0', 'padding:0', 'width:' + W + 'px', 'box-sizing:border-box',
+      'font-family:' + cs.fontFamily, 'font-size:' + cs.fontSize,
+      'line-height:' + cs.lineHeight, 'color:' + cs.color, 'background:' + paper
+    ].join(';').replace(/&/g, '&amp;').replace(/"/g, "'");
+
+    var clone = document.body.cloneNode(true);
+    var drop = clone.querySelectorAll('script, #snap, #totop, #tabtoc, .rail, .drawer, .scrim');
+    for (var k = 0; k < drop.length; k++) drop[k].parentNode.removeChild(drop[k]);
+
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '">' +
+      '<foreignObject width="100%" height="100%">' +
+      '<div xmlns="http://www.w3.org/1999/xhtml" style="' + wrap + '">' +
+      '<style><![CDATA[' + cssText().replace(/]]>/g, ']] >') + ']]></style>' +
+      new XMLSerializer().serializeToString(clone) +
+      '</div></foreignObject></svg>';
+    return { W: W, H: H, paper: paper, svg: svg };
+  }
+
+  function loadImg(src){
+    return new Promise(function(res, rej){
+      var img = new Image();
+      img.onload = function(){ res(img); };
+      img.onerror = function(){ rej(new Error('render')); };
+      img.src = src;
+    });
+  }
+
+  function slice(img, s, scale){
+    var chunk = Math.floor(MAX_AREA / (s.W * scale)), rows = Math.ceil(s.H / chunk), out = [];
+    for (var i = 0; i < rows; i++){
+      var y = i * chunk, h = Math.min(chunk, s.H - y);
+      var cv = document.createElement('canvas');
+      cv.width = Math.round(s.W * scale); cv.height = Math.round(h * scale);
+      var ctx = cv.getContext('2d');
+      ctx.fillStyle = s.paper; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.drawImage(img, 0, y, s.W, h, 0, 0, cv.width, cv.height);
+      out.push(cv);
+    }
+    return out;
+  }
+
+  function save(cv, name){
+    return new Promise(function(res, rej){
+      function done(msec){ res(msec || 0); }
+      if (!cv.toBlob){ res(0); return; }
+      cv.toBlob(function(b){
+        if (!b){ rej(new Error('blob')); return; }
+        var url = URL.createObjectURL(b);
+        var a = document.createElement('a');
+        a.href = url; a.download = name;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(function(){ URL.revokeObjectURL(url); }, 8000);
+        done(b.size);
+      }, 'image/png');
+    });
+  }
+
+  function run(){
+    if (btn.getAttribute('data-busy') === '1') return;
+    btn.setAttribute('data-busy', '1');
+    btn.textContent = '生成中…';
+
+    /* 折叠的「深入层」先全展开，拍完再收回去 */
+    var opened = [], ds = document.getElementsByTagName('details'), i;
+    for (i = 0; i < ds.length; i++){ if (!ds[i].open){ opened.push(ds[i]); ds[i].open = true; } }
+
+    function restore(){ for (var k = 0; k < opened.length; k++) opened[k].open = false; }
+
+    Promise.resolve().then(function(){
+      var s = svgOf();
+      var scale = TARGET;
+      while (scale > 1 && s.H * scale > MAX_H) scale = Math.round((scale - 0.1) * 10) / 10;
+      /* data URL 而不是 blob：file:// 打开时 blob 会把画布弄脏，导不出来 */
+      return loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s.svg))
+        .then(function(img){ return { s: s, scale: scale, list: slice(img, s, scale) }; });
+    }).then(function(r){
+      var name = (document.title || 'report').replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'report';
+      var many = r.list.length > 1, chain = Promise.resolve();
+      r.list.forEach(function(cv, idx){
+        chain = chain.then(function(){
+          return save(cv, many ? name + '-' + (idx + 1) + 'of' + r.list.length + '.png' : name + '.png');
+        });
+      });
+      return chain.then(function(){ return { w: Math.round(r.s.W * r.scale), h: Math.round(r.s.H * r.scale) }; });
+    }).then(function(r){
+      btn.removeAttribute('data-busy');
+      btn.setAttribute('data-done', '1');
+      btn.textContent = '已存 ' + r.w + '×' + r.h;
+      setTimeout(function(){ btn.removeAttribute('data-done'); btn.textContent = IDLE; }, 2600);
+      restore();
+    }).catch(function(){
+      btn.removeAttribute('data-busy');
+      btn.textContent = IDLE;
+      restore();
+      /* 老 Safari 或被策略拦住时画布会失败：退回打印，电脑存 PDF、手机存到「文件」 */
+      alert('这个浏览器直接出图失败，改用打印保存：打印对话框里选「另存为 PDF」或「存储到文件」。');
+      window.print();
+    });
+  }
+
+  btn.addEventListener('click', run);
 })();
 </script>
 

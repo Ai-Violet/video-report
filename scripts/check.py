@@ -85,7 +85,7 @@ def run(path):
     ok = lo <= chars <= hi
     add("pass" if ok else "warn", "正文体量（%s 级）" % tier,
         "%d 字，约 %.1f 屏（%d–%d 字为宜）" % (chars, screens, lo, hi))
-    if screens > T["screens"]:
+    if screens > T["screens"] + 0.05:  # 8.5 与 8.5 别因为浮点误差报提示
         add("warn", "屏数未超%s 级上限" % tier, "约 %.1f 屏 > %.1f，考虑拆卷" % (screens, T["screens"]))
     else:
         add("pass", "屏数在%s 级上限内" % tier, "约 %.1f 屏 / %.1f" % (screens, T["screens"]))
@@ -218,6 +218,14 @@ def run(path):
         add("pass" if "%23E5432E" in svg else "warn", "图标带红边", "" if "%23E5432E" in svg else "缺底部红边")
     else:
         add("warn", "站内图标", "缺 <link rel=\"icon\">，标签页是白纸图标")
+
+    # 转长图：按钮在不在、是不是零依赖、有没有打印兜底
+    has_snap = 'id="snap"' in html and "foreignObject" in html
+    add("pass" if has_snap else "warn", "有「转长图」按钮（零依赖出图）",
+        "" if has_snap else "缺 #snap 或 foreignObject 渲染，手机上读不了 HTML")
+    has_eject = "window.print" in html and 'class="snap"' in html
+    add("pass" if has_eject else "warn", "长图失败时退回打印",
+        "" if has_eject else "个别浏览器出图会白屏，没有兜底")
 
     return res, {"file": os.path.basename(path), "chars": chars, "screens": round(screens, 1)}
 

@@ -427,7 +427,8 @@ def rail_html(m, sections):
         '  <span class="fill" id="railFill" aria-hidden="true"></span>\n'
         '\n%s'
         '</nav>\n\n'
-        '<button class="totop" id="totop" aria-label="回到顶部" title="回到顶部">↑</button>\n\n'
+        '<button class="totop" id="totop" aria-label="回到顶部" title="回到顶部">↑</button>\n'
+        '<button class="snap" id="snap" type="button" title="把整页导成一张长图，手机上直接看">▤转长图</button>\n\n'
     ) % (esc(m.get("主词", "")), "".join(drawer), "".join(out))
 
 

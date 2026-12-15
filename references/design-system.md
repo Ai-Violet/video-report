@@ -42,6 +42,8 @@
 | 深入层 | `.deep` | `<details>` 折叠，summary 前 `+` 方块（打开变红 `−`），右侧小标 `tag`；展开区顶部 2.5px 墨线 | `sections[].depths` |
 | 页脚 | `footer .note .badge-line .src` | 左出处、右等宽元信息，黄底徽标行 | `footer` |
 | 站点图标 | `link[rel=icon]` | 内联 SVG 64×64：墨黑方底 + 纸白首字母 + 底部红边 | `meta.主词` 首字母 |
+| 回到顶部 | `.totop` | 右下角 46px 黄方块，滚过 500px 才淡入 | — |
+| 转长图 | `.snap` | 右下角墨黑小条，红硬阴影；hover 左上位移、按下回弹；`data-busy` 转黄、`data-done` 转红；打印样式里隐藏 | — |
 
 ## 导航：桌面 rail + 窄屏抽屉
 

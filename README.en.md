@@ -123,6 +123,24 @@ When the picture and the speech disagree, the picture wins — but the report no
 
 ---
 
+## Reading on a phone: the "long image" button
+
+An HTML file is awkward to open on a phone, so every report has a button in the bottom-right corner. One tap turns the whole page into a single image saved to the device — readable from top to bottom on a phone, and easy to forward.
+
+<p align="center">
+  <img src="./assets/readme/snap-export.gif" width="780" alt="Tapping the long-image button in the corner: it turns into a progress state, then yields one complete long image">
+</p>
+
+- No plugin, no network, no dependency behind the button
+- Rendered at 2× the screen resolution so text stays sharp; a 4,000-pixel-tall report comes out around 2880×7948
+- Collapsed "deep dive" sections are opened first, then closed again — the page itself is untouched
+- If a browser refuses to draw the canvas (older Safari), it falls back to printing: save as PDF on desktop, save to Files on a phone, with the same content
+- The button and side navigation are stripped out, so the image holds only the content
+
+No third-party library is involved; the feature adds roughly 6 KB to a report, which stays a single file that opens offline.
+
+---
+
 ## How to use it
 
 Once installed, just talk to your assistant:
