@@ -1,0 +1,160 @@
+# Video-Report
+
+<p align="center">
+  <a href="./README.md">中文</a> ·
+  <a href="./LICENSE">MIT</a>
+</p>
+
+Turn a video into a one-page illustrated note you can finish in minutes — understand it now, find it later.
+
+This is a skill for AI assistants. Once installed, send the assistant a video link: it watches the whole video for you, writes a well-laid-out speed-read report, files it into your note library, and stamps the collection date on the video shelf. When the details fade, one keyword search brings you back to the exact thing that video explained.
+
+It fits tutorials, explainers and educational videos — anything with substance. Music-only or pure-entertainment videos with no narration and no on-screen information are beyond its help.
+
+---
+
+## Install
+
+**Option 1 · Run a command**
+
+```bash
+npx skills add Ai-Violet/video-report --skill video-report
+```
+
+**Option 2 · Hand it to your AI assistant**
+
+Send this line to any assistant that supports skills:
+
+```text
+Install this skill for me: https://github.com/Ai-Violet/video-report
+```
+
+Then type `/video-report`, paste the video link and press enter:
+
+<p align="center">
+  <img src="./assets/readme/usage.gif" width="100%" alt="Typing /video-report in an assistant input box, then a pasted video link producing progress and an archived result">
+</p>
+
+---
+
+## What you get
+
+One video in, three things out, each with a job:
+
+| Artifact | Its job |
+| --- | --- |
+| A one-page report | Understand it now: the conclusion up front, details below |
+| A note | Filed by category, with keywords and a one-line blurb |
+| A row on the video shelf | Find it later: filter by category, search by keyword, dated on collection |
+
+**The first screen carries one conclusion.** No need to read from the top — one glance tells you what the video actually said and what you should do.
+
+<p align="center">
+  <img src="./assets/readme/detail-thesis.png" width="800" alt="Report opening: a one-line conclusion in white on black, the key judgement highlighted in yellow, three situation-to-action rows beneath">
+</p>
+
+**Want to verify? Click a timecode to jump back.** The report follows the video's own order, chapter by chapter, each stamped with its minute and second in the original. One click and the video jumps to that exact second — every line can be checked at the source, not taken on hearsay.
+
+<p align="center">
+  <img src="./assets/readme/detail-chapters.png" width="800" alt="Two chapter rows: a timecode on the left, the chapter name and a one-line summary on the right">
+</p>
+
+**Every video you've processed lives on one video shelf.** Filter by category, search by keyword; each book carries its collection date in the corner. When the details fade, two pages get you back to the exact thing that video explained.
+
+<p align="center">
+  <img src="./assets/readme/detail-shelf.png" width="300" alt="A shelf card: title, runtime, the collection date in the corner, a one-line conclusion and a few keywords">
+</p>
+
+---
+
+## How it works
+
+```text
+You paste a video link
+        ↓
+It watches the whole video, noting every line and when it was said
+        ↓
+Distils one conclusion first, then organises chapters in the video's own order
+        ↓
+Generates a one-page report + a note
+        ↓
+Files them by category; the shelf gains a book, stamped with the collection date
+```
+
+Two design commitments:
+
+- **Conclusion first, without losing the argument.** The report doesn't compress a video into three sentences. It gives you the answer first, then keeps "how the video reasoned its way there". Readers in a hurry stop at the first screen; curious readers keep scrolling.
+- **Every line has a source.** Quotes must be words the video actually said, and timecodes must match. Better one line fewer than one line invented.
+
+---
+
+## Longer video, thicker report
+
+A 9-minute video shouldn't get the same thin note as a 1-minute clip. The report's length follows the video:
+
+| Video length | Roughly how long the report is |
+| --- | --- |
+| Under 4 minutes | A few minutes to read: the conclusion and the easiest traps |
+| 4–8 minutes | Adds verbatim quotes and sections you can expand for depth |
+| 8–30 minutes | A full chapter map, the argument, and comparison tables |
+| Over 30 minutes | Split into volumes, each readable on its own |
+
+What a long video adds is "how it moved from the problem to the conclusion" — not longer sentences to pad the count.
+
+---
+
+## Videos without subtitles work too
+
+Not every video has subtitles. It switches approach by situation:
+
+- **Subtitles exist**: read them directly.
+- **Speech only, no subtitles**: transcribe first, then organise. But the transcription is never quoted as "the author's words" — a word the machine misheard doesn't count as something the author said.
+- **Pictures only** (screen recordings, code demos, silent cuts): read the text on screen. Whatever the screen says becomes the body text.
+
+Slides, architecture diagrams and code screenshots the author put on screen are not skipped either. Each figure is first "copied down" — which blocks it contains, what words are written on it — then explained in one line: "what this figure shows". A figure copied without an explanation never enters the report.
+
+<p align="center">
+  <img src="./assets/readme/detail-figures.png" width="860" alt="Two figure-reading cards: a timecode and type label on the left; on the right, what is on screen first, then a bold line explaining what it means">
+</p>
+
+When the picture and the speech disagree, the picture wins — but the report notes "the speech says X, the screen shows Y", never quietly rewriting the author. Anything unreadable is written as "unreadable", never guessed.
+
+---
+
+## How to use it
+
+Once installed, just talk to your assistant:
+
+| You say | It does |
+| --- | --- |
+| `archive + video link` | The full run: report, note and shelf updated together |
+| `report only + video link` | Just the one-page report; your library stays untouched |
+| `I once watched a video about XX` | Finds which video it was, and at which minute it covered that |
+| `send it to my phone` / `export as image` | Turns the report into a long image or PDF, readable on a phone |
+| `rebuild the shelf` | Reorganises the whole shelf |
+
+---
+
+## What it insists on
+
+- **No inventing.** Quotes come word-for-word from the video, timecodes match; anything uncertain is left out.
+- **No guessing.** Unreadable frames are marked "unreadable"; proper nouns the machine may have misheard are flagged for a human to check.
+- **No impersonating.** Anything the organiser adds is labelled "editor's addition, not from the video".
+- **No screenshots.** On-screen information becomes text; the report opens offline and depends on no external images.
+- **Honest titles.** A clickbait title is dropped and replaced with one drawn from the content; an overlong description is condensed into one quiet line that never upstages the conclusion.
+
+<details>
+<summary><strong>What's in the repository</strong></summary>
+
+- `SKILL.md`: the full workflow and rules the AI assistant follows
+- `references/`: the details — how thick a report should be, how to read each kind of frame, how the note library is organised
+- `scripts/`: a few small tools — tidying transcripts, checking report quality, refreshing the shelf; Python standard library only, nothing to install
+- `assets/`: the single layout template and examples, so every report looks the same
+
+</details>
+
+---
+
+## License
+
+[MIT](./LICENSE)
