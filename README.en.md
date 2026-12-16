@@ -87,6 +87,7 @@ Two design commitments:
 
 - **Conclusion first, without losing the argument.** The report doesn't compress a video into three sentences. It gives you the answer first, then keeps "how the video reasoned its way there". Readers in a hurry stop at the first screen; curious readers keep scrolling.
 - **Every line has a source.** Quotes must be words the video actually said, and timecodes must match. Better one line fewer than one line invented.
+- **A transcript you keep.** The transcript of each processed video stays in the library; redoing the same video (new title, new layout) reuses it instead of waiting for transcription again.
 
 ---
 
@@ -163,7 +164,8 @@ The lookup request needs no page opened first: it searches titles, tags, keyword
 - **No guessing.** Unreadable frames are marked "unreadable"; proper nouns the machine may have misheard are flagged for a human to check.
 - **No impersonating.** Anything the organiser adds is labelled "editor's addition, not from the video".
 - **No screenshots.** On-screen information becomes text; the report opens offline and depends on no external images.
-- **Honest titles.** A clickbait title is dropped and replaced with one drawn from the content; an overlong description is condensed into one quiet line that never upstages the conclusion.
+- **The original title, kept.** The report carries the video's own title rather than a rewrite — that's how you find it by searching. An overlong description is condensed into one quiet line that never upstages the conclusion.
+- **No padding.** Blocks the video never covered are left out; nothing is invented to fill a quota, and before delivery every claim is checked for a foothold in the original.
 
 <details>
 <summary><strong>What's in the repository</strong></summary>

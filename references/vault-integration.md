@@ -7,6 +7,7 @@ Obsidian 库根目录：`D:\ProGramming\Obsidian Vault\流媒体知识库`
 ├── 00-总台.md              ← 后台：分类导航 / 标签 / 全部视频表
 ├── 00-书架.html            ← 书架：分类筛选 + 搜索 + 一句话 + 关键词 + 收录日期（library.py 生成）
 ├── _索引.json              ← 机器索引，给检索用（library.py 生成）
+├── _字幕/                  ← 字幕缓存：<视频编号>.txt（transcript.py 存；同一视频重做直接复用）
 ├── 01-编程基础/
 │   ├── HTTP状态码-速读报告.html
 │   └── HTTP状态码.md
@@ -17,7 +18,7 @@ Obsidian 库根目录：`D:\ProGramming\Obsidian Vault\流媒体知识库`
 
 - 分类目录：`NN-短名`，编号补零，**只建有用的**，不留空目录。
 - 一份视频 = 同目录两个同名文件：`<标题>-速读报告.html` + `<标题>.md`。
-- 标题优先用视频原题，去掉"【】"和过长修饰，控制在 20 字内；**标题党弃用原题**，按内容另拟，原题存 `meta.原标题`（笔记 frontmatter `original_title`）。
+- 标题照录视频原题，去掉「【】」和过长修饰，控制在 20 字内；**不改写、不判「标题党」**。原题与内容有可核查的事实出入时也不改名，只在页脚 `footer.note` 注明一句；原题被清理或截短过，就把平台原题全文存 `meta.原标题`（笔记 frontmatter `original_title`）。
 - 新分类出现时，在总台「分类导航」表加一行，并在预留分类里划掉它。
 
 ## 分类体系
@@ -33,7 +34,7 @@ Obsidian 库根目录：`D:\ProGramming\Obsidian Vault\流媒体知识库`
 
 ## 笔记（由 `scaffold.py --md` 生成）
 
-- frontmatter：`title` `source` `bvid` `author` `duration` `category` `collected` `tier` `style` `keywords` `description` `tags`；弃用原标题时多一个 `original_title`。
+- frontmatter：`title` `source` `bvid` `author` `duration` `category` `collected` `tier` `style` `keywords` `description` `tags`；原题被清理/截短过时多一个 `original_title`。
 - 标签三层：`#视频笔记`（全带）+ 主题标签（`#HTTP` `#状态码`）+ 技术点（小写，`#ini` `#toml`）。
 - 正文：一句话（callout）→ **视频地址 · 时长 · UP 主 · 简介**（一行小字）→ 各章节的章节轴 / 表格 / 原话 / 步骤 / 坑 / 术语 / 深入层（callout 折叠）→ 返回总台与书架。
 - 笔记是**精简版**，一屏能扫完；报告才是完整版，不要把报告全文复制进 md。
@@ -70,7 +71,7 @@ python scripts/library.py "<知识库根目录>"
 
 ## 元信息里的两个链接
 
-头版 `dl.metastrip` 的「UP 主」「视频地址」两格必须是链接，页面上只显示 ID 文字（`WaterRun`、`BV1Hrnq6aEjH`），不显示 URL。元信息条与一句话结论之间可放一行 `.blurb` 简介（来自 `meta.简介`，≤80 字，长简介先精简）：
+头版 `dl.metastrip` 的「UP 主」「视频地址」两格必须是链接，页面上只显示 ID 文字（`示例作者`、`BV1xx411c7mD`），不显示 URL。元信息条与一句话结论之间可放一行 `.blurb` 简介（来自 `meta.简介`，≤80 字，长简介先精简）：
 
 | 平台 | 作者主页 | 原片 |
 | --- | --- | --- |

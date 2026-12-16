@@ -82,9 +82,13 @@ def run(path):
     tier = mts.group(1) if mts else "S"
     T = TIERS.get(tier, TIERS["S"])
     lo, hi = T["chars"]
-    ok = lo <= chars <= hi
-    add("pass" if ok else "warn", "正文体量（%s 级）" % tier,
-        "%d 字，约 %.1f 屏（%d–%d 字为宜）" % (chars, screens, lo, hi))
+    # 量级是参考尺不是配额：只拦「超上限」，写得少不报提示
+    if chars > hi:
+        add("warn", "正文体量未超 %s 级上限" % tier,
+            "%d 字，约 %.1f 屏（参考上限 %d 字）：内容多先砍卡片或拆卷，别压字号" % (chars, screens, hi))
+    else:
+        add("pass", "正文体量（%s 级）" % tier,
+            "%d 字，约 %.1f 屏（典型 %d–%d 字，是参考不是配额）" % (chars, screens, lo, hi))
     if screens > T["screens"] + 0.05:  # 8.5 与 8.5 别因为浮点误差报提示
         add("warn", "屏数未超%s 级上限" % tier, "约 %.1f 屏 > %.1f，考虑拆卷" % (screens, T["screens"]))
     else:
@@ -95,11 +99,12 @@ def run(path):
         secs = ["s0"] + secs
     n_sec = len([s for s in secs if s != "s0"])
     a, b = T["sec"]
-    sec_ok = a <= n_sec <= b
-    detail = "%d 章（%s 级建议 %d–%d）" % (n_sec, tier, a, b)
-    if not sec_ok and n_sec < a:
-        detail += "：篇幅被压扁了，回去按章节补内容或拆卷"
-    add("pass" if sec_ok else "warn", "章节数与体量匹配", detail)
+    if n_sec > b:
+        add("warn", "章节数未超 %s 级上限" % tier,
+            "%d 章 > 典型上限 %d：合并同类章或拆卷" % (n_sec, b))
+    else:
+        add("pass", "章节数（%s 级）" % tier,
+            "%d 章（典型 %d–%d，按原片分段，少也正常）" % (n_sec, a, b))
 
     q_all = len(re.findall(r'<(?:blockquote|a) class="quote', html))
     q_time = len(re.findall(r'class="t">原话 · \d{1,2}:\d{2}', html))
@@ -110,8 +115,8 @@ def run(path):
         if q_time:
             add("pass" if q_jump == q_time else "warn", "原话卡能跳回原片",
                 "%d 条带码，%d 张整卡可点（应为 <a class=\"quote\" href=\"…?t=秒\">）" % (q_time, q_jump))
-    add("pass" if q_all >= T["quote"] else "warn", "原片原话（%s 级）" % tier,
-        "%d 条（建议 ≥%d）：贴回原片才不像二手转述" % (q_all, T["quote"]))
+    add("pass", "原片原话",
+        "%d 条（%s 级典型 ≥%d，原片有值得引的再引）" % (q_all, tier, T["quote"]))
 
     n_fig = len(re.findall(r'<(?:div|a) class="fig"', html))
     if n_fig:
@@ -130,8 +135,8 @@ def run(path):
             "%d 张图，%d 条解读：转写不是目的" % (n_fig, f_read))
 
     n_deep = len(re.findall(r'<details class="deep">', html))
-    add("pass" if n_deep >= T["deep"] else "warn", "深入层折叠（%s 级）" % tier,
-        "%d 个（建议 ≥%d）：关键机制放进可展开的深挖层" % (n_deep, T["deep"]))
+    add("pass", "深入层折叠（%s 级）" % tier,
+        "%d 个（%s 级典型 ≥%d，原片有机制可展开再放）" % (n_deep, tier, T["deep"]))
 
     n_rc = len(re.findall(r'<details class="rc">', html))
     add("pass" if not n_rc else "warn", "无回忆卡残留",
@@ -197,7 +202,7 @@ def run(path):
         add("fail", "头版有 .thesis 一句话", "未找到 .thesis")
 
     n_trap = len(re.findall(r'<div class="trap"', html))
-    add("pass" if n_trap >= 3 else "warn", "坑至少 3 条", "实际 %d 条" % n_trap)
+    add("pass", "坑（能复现的才算）", "%d 条（原片有坑才写，不凑数）" % n_trap)
 
     radius = [v for v in re.findall(r"border-radius\s*:\s*([^;}]+)", html) if v.strip() not in ("0", "0px", "none")]
     add("warn" if radius else "pass", "无圆角（版式特征）", "出现 %s" % radius[:3] if radius else "")

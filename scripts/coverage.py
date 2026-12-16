@@ -49,6 +49,103 @@ def latin_terms(text):
     return [w for w, n in c.most_common() if n >= 2 or w[:1].isupper()][:28]
 
 
+def _flat(s):
+    """去掉标签、空白与标点，用来比对逐字原话。"""
+    s = re.sub(r"<[^>]+>", "", s or "")
+    s = re.sub(r"[\s\u3000]+", "", s)
+    s = re.sub(r"[，。！？；：、,.!?;:\"'“”‘’（）()《》〈〉【】\[\]「」『』—–\-…·|]", "", s)
+    return s.lower()
+
+
+def claims_from_spec(spec):
+    """spec.json 里「是判断」的文字：一句话、导语、卡的本质与提醒、章节 / 步骤 / 坑 / 深入层的正文。"""
+    out = []
+    th = spec.get("thesis") or {}
+    if th.get("text"):
+        out.append(("一句话", th["text"]))
+    for sec in spec.get("sections") or []:
+        tag = sec.get("短名") or sec.get("no") or ""
+        if sec.get("lead"):
+            out.append(("第 %s 章 导语" % tag, sec["lead"]))
+        for c in sec.get("cards") or []:
+            nm = c.get("code") or c.get("name") or ""
+            if c.get("ess"):
+                out.append(("卡 %s 本质" % nm, c["ess"]))
+            if c.get("note"):
+                out.append(("卡 %s 提醒" % nm, c["note"]))
+        for c in sec.get("chapters") or []:
+            if c.get("p"):
+                out.append(("章节 %s" % (c.get("h") or ""), c["p"]))
+        for c in sec.get("steps") or []:
+            if c.get("p"):
+                out.append(("步骤 %s" % (c.get("h") or ""), c["p"]))
+        for c in sec.get("traps") or []:
+            if c.get("p"):
+                out.append(("坑 %s" % (c.get("h") or ""), c["p"]))
+        for c in sec.get("depths") or []:
+            if c.get("p"):
+                out.append(("深入层 %s" % (c.get("h") or ""), c["p"]))
+    return out
+
+
+def claims_from_html(raw):
+    """成稿没有 spec 时的退路：正文句子，排除原话卡（原话另有逐字核对）。"""
+    h = re.sub(r"<(script|style|nav|footer)[^>]*>.*?</\1>", " ", raw, flags=re.S)
+    h = re.sub(r'<(?:blockquote|a)\b[^>]*class="[^"]*\bquote\b[^"]*"[^>]*>.*?</(?:blockquote|a)>', " ", h, flags=re.S)
+    h = re.sub(r"<[^>]+>", " ", h)
+    h = h.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&nbsp;", " ")
+    out = []
+    for s in re.split(r"[。！？；\n]+", h):
+        s = s.strip(" ，,、")
+        if len(re.findall(r"[\u4e00-\u9fa5]", s)) >= 10:
+            out.append(("正文", s))
+    return out
+
+
+def claim_report(said, target):
+    """断言回指：报告里每条判断的用词，有多少能在字幕里找到落点（中文两字词重合度）。"""
+    spec = None
+    if target.lower().endswith(".json"):
+        try:
+            spec = json.loads(io.open(target, encoding="utf-8").read())
+        except Exception:
+            return None
+        cl = claims_from_spec(spec)
+    elif target.lower().endswith((".html", ".htm")):
+        cl = claims_from_html(io.open(target, encoding="utf-8").read())
+    else:
+        return None
+    said_g = {g for g in prepare.bigrams(said) if not (set(g) & prepare.STOPCHAR)}
+    rows = []
+    for label, text in cl:
+        gs = [g for g in prepare.bigrams(text) if not (set(g) & prepare.STOPCHAR)]
+        if len(gs) < 4:
+            continue
+        hit = sum(1 for g in gs if g in said_g)
+        rows.append((hit / float(len(gs)), label, re.sub(r"<[^>]+>", "", text)))
+    if not rows:
+        return None
+    low = [r for r in rows if r[0] < 0.40]
+    scores = sorted(r[0] for r in rows)
+    return {
+        "all": len(rows), "low": len(low), "median": round(scores[len(scores) // 2], 2),
+        "lowest": [{"score": round(s, 2), "label": lb, "text": t[:60]} for s, lb, t in sorted(rows)[:6]],
+    }
+
+
+def quote_report(spec, said):
+    """quotes 是否逐字来自字幕：去标点空白后做连续子串比对（改了字就对不上）。"""
+    flat_said = _flat(said)
+    rows = []
+    for sec in spec.get("sections") or []:
+        for q in sec.get("quotes") or []:
+            t = q.get("text") or ""
+            if not t.strip():
+                continue
+            rows.append((_flat(t) in flat_said, q.get("t", ""), re.sub(r"<[^>]+>", "", t)))
+    return rows
+
+
 def run(transcript, target):
     d = prepare.build(transcript)
     said = "".join(s["clean"] for s in d["segments"])
@@ -77,7 +174,7 @@ def run(transcript, target):
     r_term = ratio(miss_t, terms)
     r_num = ratio(miss_y + miss_v + miss_p, years + vers + pcts)
     r_kw = ratio(miss_k, kws)
-    return {
+    out = {
         "chars_said": d["chars"],
         "chars_report": len(re.findall(r"[\u4e00-\u9fa5]", reported)),
         "terms": (len(terms) - len(miss_t), len(terms), miss_t, r_term),
@@ -86,7 +183,16 @@ def run(transcript, target):
                     miss_y + miss_v + miss_p, r_num),
         "keywords": (len(kws) - len(miss_k), len(kws), miss_k, r_kw),
         "gold": (hit_g, len(gold)),
+        "claims": claim_report(said, target),
+        "quotes": [],
     }
+    try:
+        spec = json.loads(io.open(target, encoding="utf-8").read()) if target.lower().endswith(".json") else None
+    except Exception:
+        spec = None
+    if spec is not None:
+        out["quotes"] = quote_report(spec, said)
+    return out
 
 
 def main():
@@ -118,6 +224,8 @@ def main():
             "numbers": {"hit": n_ok, "all": n_all, "missing": n_miss},
             "keywords": {"hit": k_ok, "all": k_all, "missing": k_miss},
             "gold": {"hit": g_ok, "all": g_all},
+            "claims": r["claims"],
+            "quotes": [{"verbatim": ok, "t": tt, "text": text} for ok, tt, text in r["quotes"]],
             "pass": not fails, "fails": fails,
         }, ensure_ascii=False, indent=2))
     else:
@@ -134,6 +242,22 @@ def main():
         if k_miss:
             print("   原片反复说、报告没落词：%s" % "、".join(k_miss[:12]))
         print("· 金句命中 %d/%d" % (g_ok, g_all))
+        cl = r.get("claims")
+        if cl:
+            print("· 断言可回指 %d 条：%d 条低于 40%%（中位 %.0f%%）"
+                  % (cl["all"], cl["low"], cl["median"] * 100))
+            if cl["low"]:
+                print("   回指偏低（写前先回字幕找原句；找不到就删，或标「整理者补充」）：")
+                for it in cl["lowest"]:
+                    if it["score"] < 0.40:
+                        print("   - %2.0f%% [%s] %s" % (it["score"] * 100, it["label"], it["text"][:44]))
+        qs = r.get("quotes") or []
+        if qs:
+            q_ok = sum(1 for ok, _, _ in qs if ok)
+            print("%s 原话逐字 %d/%d 能在字幕里对上" % ("✓" if q_ok == len(qs) else "·", q_ok, len(qs)))
+            for ok, tt, text in qs:
+                if not ok:
+                    print("   对不上（改写过 / 拼接过 / 抄错；ASR 错字校正过的算正常）：%s  「%s」" % (tt, text[:40]))
         print("")
         print("结论：%s" % ("覆盖度达标" if not fails else "报告脱离了原片 —— " + "；".join(fails)))
     return 1 if fails else 0

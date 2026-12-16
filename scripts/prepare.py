@@ -8,9 +8,11 @@
     python prepare.py <transcript.txt> --json
 
 只依赖标准库。输出含：语料概况、建议形态、分段文本、金句候选、术语与年份清单。
+带 --title / --desc 时，再列「疑似错词」：标题或简介里的专名，字幕里写成了近似词（TOML ↔ Tomail）。
 """
 
 import argparse
+import difflib
 import json
 import os
 import re
@@ -132,6 +134,39 @@ def score_sentences(sentences, kws):
 TECH_STOP = {"windows", "no", "yes", "on", "off", "so", "ok", "the", "and", "i", "ni", "js", "ml", "p", "v"}
 
 
+def suspect_words(text, hints):
+    """疑似错词：标题 / 简介里的拉丁专名（TOML）↔ 字幕里的近似串（Tomail）。
+
+    只做「嫌疑名单」，不是判错：相似度 0.7–1.0、长度差 ≤2、字幕写法没在提示里出现过。
+    """
+    want = {}
+    for t in LATIN_RE.findall(hints or ""):
+        t = t.strip("._-")
+        if len(t) >= 3 and not t.isdigit() and t.lower() not in TECH_STOP:
+            want.setdefault(t.lower(), t)
+    if not want:
+        return []
+    cnt = Counter()
+    for t in LATIN_RE.findall(text):
+        t = t.strip("._-")
+        if len(t) < 3 or t.isdigit() or t.lower() in TECH_STOP or t.lower() in want:
+            continue
+        cnt[t] += 1
+    out = []
+    for w, n in cnt.most_common():
+        best = None
+        for k, orig in want.items():
+            if abs(len(w) - len(k)) > 2:
+                continue
+            r = difflib.SequenceMatcher(None, w.lower(), k).ratio()
+            if 0.7 <= r < 1.0 and (best is None or r > best[1]):
+                best = (orig, r)
+        if best:
+            out.append({"said": w, "hint": best[0], "ratio": round(best[1], 2), "n": n})
+    out.sort(key=lambda x: (-x["ratio"], -x["n"]))
+    return out[:10]
+
+
 def suggest_form(text, n_sent):
     latin = Counter(t for t in LATIN_RE.findall(text) if len(t) >= 2 and t.lower() not in TECH_STOP)
     distinct = list(latin)
@@ -152,7 +187,7 @@ def suggest_form(text, n_sent):
     return "单点讲透", ["三句话", "逐个体检", "坑"], "专名并列少（%d 个），平均 %.0f 字/句" % (len(distinct), avg)
 
 
-def build(path):
+def build(path, title="", desc=""):
     raw, duration, kws0, segs = parse(path)
     sentences = []
     for s in segs:
@@ -168,6 +203,7 @@ def build(path):
     pcts = sorted(set(PCT_RE.findall(full)))
     chars = len(re.sub(r"\s", "", full))
     mins = round(chars / 300, 1)
+    hints = (title or "") + " " + (desc or "")
     return {
         "file": os.path.basename(path),
         "duration": duration,
@@ -184,6 +220,7 @@ def build(path):
         "years": years,
         "versions": vers,
         "percents": pcts,
+        "suspect_words": suspect_words(full, hints) if hints.strip() else [],
     }
 
 
@@ -215,6 +252,14 @@ def to_markdown(d):
     L.append("")
     L.append("、".join(d["keywords"]) or "—")
     L.append("")
+    if d.get("suspect_words"):
+        L.append("## 疑似错词（字幕像听错了，写报告前对照画面 / 官方写法核一遍）")
+        L.append("")
+        L.append("| 字幕写成 | 标题 / 简介里的写法 | 相似度 | 出现次数 |")
+        L.append("| --- | --- | :-: | :-: |")
+        for s in d["suspect_words"]:
+            L.append("| %s | %s | %.0f%% | %d |" % (s["said"], s["hint"], s["ratio"] * 100, s["n"]))
+        L.append("")
     L.append("## 数字清单（写进正文前逐个核对）")
     L.append("")
     L.append("- 年份：%s" % ("、".join(d["years"]) or "—"))
@@ -237,10 +282,12 @@ def main():
     ap.add_argument("transcript")
     ap.add_argument("-o", "--out", help="写入文件（默认打印到 stdout）")
     ap.add_argument("--json", action="store_true", help="输出 JSON 而不是 Markdown")
+    ap.add_argument("--title", default="", help="平台原题：用来对出「疑似错词」")
+    ap.add_argument("--desc", default="", help="视频简介：同上")
     a = ap.parse_args()
     if not os.path.exists(a.transcript):
         sys.exit("找不到字幕文件：%s" % a.transcript)
-    d = build(a.transcript)
+    d = build(a.transcript, title=a.title, desc=a.desc)
     if a.json:
         out = json.dumps(d, ensure_ascii=False, indent=2)
     else:
