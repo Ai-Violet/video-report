@@ -9,6 +9,8 @@ description: Video-Report · 把一段视频（B 站、YouTube、抖音、本地
 
 风格只有一个来源：`assets/report-template.html`（纸色底 + 墨黑 3px 描边 + 零模糊硬阴影 + 红黄强调，右侧半隐藏时间轴、窄屏右边缘目录抽屉、内联 SVG 站点图标）。**风格不变，篇幅可变**——模板规定怎么排，不规定写多少。
 
+**这是通用技能，不绑厂商。** 一份标准 `SKILL.md` + 纯 Python 脚本：Claude Code、Codex、Cursor、DeepSeek Harness 等任何会读 `SKILL.md` 的助手都能按同一套流程跑。飞书妙记（`doubao-video-extract`）和 `html` 里的 `shot.py` 只是豆包环境的**可选加速路**，没有它们时走 `transcribe.py` / 跳过截图，流程一样成立；不要为了缺一个可选工具去自己造管线。
+
 ## 两条最高原则（压过下面所有规则）
 
 1. **原片是唯一事实来源。** 报告里每一句都要能回指原片：判断能对回某句字幕，引文逐字，时间码真实，画面转写来自那一帧。回指不上的，要么删掉，要么写明「整理者补充」。
@@ -18,12 +20,14 @@ description: Video-Report · 把一段视频（B 站、YouTube、抖音、本地
 
 ## 工具链
 
-九个脚本，只用标准库，不动用户环境（`frames.py` 的抽帧引擎例外：用 PyAV + Pillow，没装就自动改用 ffmpeg）：
+十一个脚本，只用标准库，不动用户环境（`frames.py` 的抽帧引擎例外：用 PyAV + Pillow，没装就自动改用 ffmpeg；`transcribe.py` 只调用本机已装好的 ASR，不安装、不下载）：
 
 | 命令 | 作用 |
 | --- | --- |
+| `python scripts/doctor.py [--vault <库根>]` | **环境体检**（只看不动）：本机有没有 yt-dlp / ffmpeg / PyAV / 本机 ASR、库目录能不能写；换工具或第一次跑先看它 |
 | `python scripts/transcript.py get <编号> --vault <库根>` / `save <字幕.txt> --bvid <编号> --vault <库根>` | **字幕缓存**：存过一条，下次直接取存货，不再下载、转写、等妙记 |
-| `python scripts/transcript.py fetch <链接或BV号> --vault <库根>` | **平台字幕直取**（yt-dlp，秒级）：B 站 CC / YouTube 字幕直接写成 `<库根>/_字幕/<编号>.txt`。退出码 2/3（没字幕 / 没装 yt-dlp）就退回妙记；B 站要登录态加 `--cookies-from-browser edge` |
+| `python scripts/transcript.py fetch <链接或BV号> --vault <库根>` | **平台字幕直取**（yt-dlp，秒级）：B 站 CC / YouTube 字幕直接写成 `<库根>/_字幕/<编号>.txt`。退出码 2 = 平台没给字幕/要登录态，3 = 没装 yt-dlp；按第 1 步兜底，不要自行安装 |
+| `python scripts/transcribe.py <音视频文件> --vault <库根>` / `--check` | **本机 ASR 适配**：只用已装好的 faster-whisper（模型须已缓存）或 whisper-cli；不联网、不下模型。退出码 3 = 没引擎/没模型 → 停下来向用户要文字稿 |
 | `python scripts/prepare.py <transcript.txt> -o outline.md [--title 原题 --desc 简介]` | 字幕 → 骨架：清洗口播、断句、判形态、提金句与数字清单；带上标题/简介还会列出「疑似听错词」 |
 | `python scripts/coverage.py <transcript.txt> <spec.json\|报告.html>` | 覆盖度：原片讲到而报告没提的专名 / 数字 / 高频词，低于阈值退出码 1；另列「断言回指」与「原话逐字」提示 |
 | `python scripts/frames.py <视频> --out 帧目录` | **按画面变化抽关键帧**：换页才收、几乎一样的去重，jpg 自带时间码（`00-01-30.jpg`）。默认 PyAV；没装 PyAV、或视频 ≥30 分钟且本机有 ffmpeg 时自动走 ffmpeg，`--engine ffmpeg` 可强制 |
@@ -36,7 +40,7 @@ description: Video-Report · 把一段视频（B 站、YouTube、抖音、本地
 
 `run.py` 的开关：`--transcript 字幕.txt`（别名 `--coverage`，顺带跑覆盖度，只回一行；`--min 0.75` 调专名下限）、`--strict`（有 `⚠` 也退出码 1）、`--time`（打印各阶段耗时）、`--find 词`（不落库，只查书）、`--quiet`、`--no-check`、`--today YYYY-MM-DD`。
 
-顺序：`transcript.py get`（有缓存直接用）→ `transcript.py fetch`（直取平台字幕，秒级；失败再走妙记并 `save`）→ `prepare` → 写 spec → `run.py --transcript 字幕.txt`（一次出稿、质检、覆盖度、落库）。画面里有图文要重画，先插一步 `frames.py` + `visuals.py`。
+顺序：`doctor.py`（换环境先体检）→ `transcript.py get`（有缓存直接用）→ `transcript.py fetch`（直取平台字幕，秒级；按第 1 步的表兜底）→ `prepare` → 写 spec → `run.py --transcript 字幕.txt`（一次出稿、质检、覆盖度、落库）。画面里有图文要重画，先插一步 `frames.py` + `visuals.py`。
 
 **别把简单的事拆成六次调用**：一次 `run.py --transcript` 顶替 scaffold + check + coverage + library 四个来回，模型只读几行结论，省下的就是等待时间。质检出 `✗` 才回去改 spec 重跑；`⚠` 是提示，不影响交付。
 
@@ -62,21 +66,36 @@ description: Video-Report · 把一段视频（B 站、YouTube、抖音、本地
 
 ## 第 1 步：取字幕
 
-**先看库里有没有存过这条视频的字幕**——同一个视频重做、改标题、只重排版时，不用再下载、转写、等几分钟：
+**换了一个工具 / 第一次在这台机器上跑：先花 10 秒体检**（只看不动；告诉你这机器能走哪条路、缺什么该改走哪条）：
+
+```bash
+python scripts/doctor.py --vault "<库根>"
+```
+
+**再看库里有没有存过这条视频的字幕**——同一个视频重做、改标题、只重排版时，不用再取一遍：
 
 ```bash
 python scripts/transcript.py get <编号> --vault "<库根>"     # 命中：打印字幕路径，退出码 0；没有：退出码 1
 ```
 
 - 命中 → 直接拿这份字幕进第 2 步，**不要**再去调转写。
-- 没命中 → **先试平台字幕直取**（yt-dlp，秒级，不走下载转写）：
+- 没命中 → 按下面顺序走，**每一步只看退出码，0 就停**：
 
-```bash
-python scripts/transcript.py fetch "<视频链接或BV号>" --vault "<库根>"            # 退出码 0 = 已写进 _字幕/<编号>.txt
-python scripts/transcript.py fetch "<链接>" --vault "<库根>" --cookies-from-browser edge   # B 站字幕要登录态时加
-```
+| 顺序 | 命令 | 退出码怎么读 |
+| :-: | --- | --- |
+| 1 | `python scripts/transcript.py fetch "<视频链接或BV号>" --vault "<库根>"` | **0** 成功（秒级，只下字幕，不碰视频）；**2** 平台没给字幕 / 要登录态（可加 `--cookies-from-browser edge` 再试一次）；**3** 本机没装 yt-dlp |
+| 2 | 仅当本机有 `doubao-video-extract` 技能：`python scripts/minutes/social_video_to_minutes.py "<url>" --run-lark`（在那个技能根目录跑） | 豆包环境专属的可选加速路；没有这个技能就**跳过**，不要找替代品 |
+| 3 | 仅当 `doctor.py` 显示 asr ✓：`python scripts/transcribe.py <音视频文件> --vault "<库根>"` | **0** 成功；**3** 没引擎 / 没缓存模型；**4** 转出空内容——都停，不要再换着法子试 |
+| 4 | 以上都不行 → **停**，在对话里直接跟用户要文字稿 / 字幕文件，或请用户换一条链接 | 这不是失败，是规则要求 |
 
-  退出码 2（平台没给字幕）或 3（本机没装 yt-dlp）→ 才走下面的妙记；拿到 `transcript.txt` 后存一份，下次就不用等：
+**不许做的事（任何工具里都适用）**：
+
+- 不许 `pip install` 装包、不许下载模型（faster-whisper 的模型 400MB 起）；
+- 不许自己写 ASR / OCR / 扫字幕条脚本，不许把音频转成好几个 wav 来回试；
+- 不许为了找字幕去下载整片视频；任何一步最多试一次（平台字幕可以带 cookie 再试一次），**2 分钟没拿到文本就停下来在对话里报告卡在哪**；
+- 妙记（`doubao-video-extract`）和 `html` 里的 `shot.py` 都是**可选加速路**：缺了就走通用路（`transcribe.py` / 不截图），流程照样能交付。
+
+拿到 `transcript.txt` 后存一份，下次不用再等：
 
 ```bash
 python scripts/transcript.py save "<transcript.txt>" --bvid <编号> --vault "<库根>"
@@ -84,18 +103,12 @@ python scripts/transcript.py save "<transcript.txt>" --bvid <编号> --vault "<�
 
 字幕存在 `<库根>/_字幕/<编号>.txt`；`<编号>` 就是 `meta.编号`（B 站 `BV…`、YouTube 视频 id、抖音数字 id）。
 
-妙记那条路：在 `doubao-video-extract` Skill 根目录执行：
-
-```bash
-python scripts/minutes/social_video_to_minutes.py "<url>" --run-lark
-```
-
-- 认 `artifact-<文件名>-<minute_token>/transcript.txt`。helper 返回的 `transcript_file` 可能指向上一次的旧产物，用 `minute_token` 对一遍。
+- 走妙记时认 `artifact-<文件名>-<minute_token>/transcript.txt`；helper 返回的 `transcript_file` 可能指向上一次的旧产物，用 `minute_token` 对一遍。
 - 转写那一段（下载 → 上传 → 等妙记）是整条流程里唯一以分钟计的等待；缓存就是为了第二次不再等它。
 - 字幕是口播转写，专有名词常错（TOML 会被写成 "Tomail"）。**以画面与常识为准**：`prepare.py` 的「疑似错词」表（见第 2 步）会拿标题/简介里的专名去对字幕里的近似词，那张表就是要你去核的名单。
 - **时间码一定要留，而且要能点**：章节轴、原话、图文、编号步骤、坑的每一处时间码都会自动接成原片深链（B 站 `?t=秒`、YouTube `&t=秒`、其它 `#t=秒`），点一下就跳回那一段。报告里不该出现「死的时间码」——读者看到 04:27 却跳不过去，等于让他自己去拖进度条。步骤和坑带 `t` 时，整张卡就是一个链接（不是卡片旁边挂个小按钮）。
 
-**没有字幕时不硬撑，按四级阶梯取文本**（细则见 `references/visual-source.md`）：平台字幕 → 本机 ASR → 画面文字（用 `frames.py` 抽关键帧后转写）→ 用户给的文稿。证据等级：字幕原文 > 画面上的字 > ASR > 推断；指不回上一级的句子删掉。纯录屏、代码演示这类「只有画面」的片子，画面文字就是主文本，不要再假装有原话。有人声没字幕的，先 ASR 拿文本，`frames.py` 的帧只当画面证据。
+**没有字幕时不硬撑，按四级阶梯取文本**（细则见 `references/visual-source.md`）：平台字幕 → 本机已有 ASR（`transcribe.py`，没有就跳过）→ 画面文字（用 `frames.py` 抽关键帧后转写）→ 用户给的文稿。证据等级：字幕原文 > 画面上的字 > ASR > 推断；指不回上一级的句子删掉。纯录屏、代码演示这类「只有画面」的片子，画面文字就是主文本，不要再假装有原话。有人声没字幕的，先 ASR 拿文本，`frames.py` 的帧只当画面证据。
 
 要画面证据时先抽关键帧，再对齐口播：
 
@@ -107,6 +120,7 @@ python scripts/visuals.py 帧目录 --transcript 字幕.txt --out 图文工作�
 - `frames.py` 默认 1 秒采样一次、帧差 ≥0.10 算换页、离上一张已收 ≥20 秒保底留一张、上限 60 张（`--step/--scene/--min-gap/--max-gap/--max` 可调）。每张 jpg 自带时间码，`manifest.json` 记着每张的分数与原因。
 - 引擎：**PyAV 主路**（装了 `av` + `pillow` 就用）；没装 PyAV、或视频 ≥30 分钟且本机有 ffmpeg、或 `--engine ffmpeg` 时走 ffmpeg（`scene` 阈值默认 0.30）；两个都没有就把平台关键帧 / 系统截图 / 用户给的帧放进目录，`visuals.py` 只负责对齐。
 - `visuals.py` 按时间码把每帧接到最近一句口播，出表 + `figures` JSON 骨架；帧名没有时间码的会打 ⚠，必须人工核对。
+- **视频文件从哪来**：优先用户给的本地文件；没有视频文件时**先拿到文字稿再谈画面**，且只下一次最小的一份（480p 及以下，目标 < 100MB，用完即删）——不要 4K/仅音频/多份并存。
 
 ## 第 2 步：定形态与体量
 
@@ -200,6 +214,8 @@ python scripts/check.py 报告.html                    # 只改了模板或手�
 python scripts/coverage.py 字幕.txt spec.json        # 没带 --transcript 时补跑：专名 <75% 或数字 <60% 退出码 1
 python <html skill>/scripts/shot.py 报告.html        # L/XL、改了模板、或质检报溢出/导航问题时才截图（期望 STATUS: OK / consoleErrors: 0）
 ```
+
+`shot.py` 是 html 技能里的可选工具；当前工具没有它（其它 harness）就**跳过截图**——`check.py` 已经覆盖结构、配色与溢出规则，截图只是锦上添花。
 
 - `coverage.py` 还会列两张单子：**断言回指**（哪几句判断在字幕里找不到落点——找不到就删，或标「整理者补充」）和**原话核对**（`quotes` 与字幕的距离：逐字 / 近似 ≤2 字算对上，标了 `fixed` 的也算；>2 字才列「对不上」）。这两项只是提示，不改退出码。
 - **S / M 级（多数视频）默认不截图**：质检全绿、结构没动就直接交付，省掉最慢的浏览器往返；要复核只截桌面 + 390px 各一张，别逐屏看。

@@ -180,12 +180,13 @@ def merge_cues(cues, gap=3.0, span=20.0):
     return blocks
 
 
-def cues_to_text(cues, vid=""):
+def cues_to_text(cues, vid="", title=None):
     blocks = merge_cues(cues)
     cjk = sum(len(re.findall(r"[\u4e00-\u9fa5]", tx)) for _, _, ts in blocks for tx in ts)
     total = sum(len(tx) for _, _, ts in blocks for tx in ts) or 1
     joiner = "" if cjk / float(total) > 0.3 else " "
-    out = ["# 平台字幕直取 · %s（yt-dlp，%d 段）" % (vid or "video", len(blocks)), ""]
+    head = title or ("平台字幕直取 · %s（yt-dlp，%d 段）" % (vid or "video", len(blocks)))
+    out = ["# " + head, ""]
     for st, _end, ts in blocks:
         out.append("Speaker 1 %s" % _hms(st))
         out.append(joiner.join(ts).strip())
@@ -246,7 +247,8 @@ def cmd_fetch(a):
 
     base = _ytdlp_cmd()
     if not base:
-        print("本机没装 yt-dlp（pip install yt-dlp），退回妙记那条路。", file=sys.stderr)
+        print("本机没装 yt-dlp（退出码 3）。不要自行安装；按 SKILL.md 第 1 步的兜底顺序走（有本机转写引擎跑 transcribe.py，否则向用户要文字稿）。",
+              file=sys.stderr)
         return 3
 
     tmp = tempfile.mkdtemp(prefix="vr-sub-")
@@ -263,7 +265,7 @@ def cmd_fetch(a):
         try:
             p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=a.timeout)
         except subprocess.TimeoutExpired:
-            print("yt-dlp 超时（%d 秒），退回妙记。" % a.timeout, file=sys.stderr)
+            print("yt-dlp 超时（%d 秒，退出码 2）。不要反复重试，按 SKILL.md 第 1 步兜底。" % a.timeout, file=sys.stderr)
             return 2
         err = p.stderr.decode("utf-8", "ignore")
 
@@ -277,14 +279,15 @@ def cmd_fetch(a):
                 hint = "（多半要登录态：加 --cookies-from-browser edge / chrome）"
             elif "danmaku" in low_err:
                 hint = "（只拿到弹幕，不是字幕）"
-            print("平台没给字幕%s，退回妙记那条路。%s" % (hint, ("\n" + err.strip()[-300:]) if a.verbose else ""),
-                  file=sys.stderr)
+            print("平台没给字幕%s（退出码 2）。不要下载整片、不要装 ASR、不要手写 OCR；按 SKILL.md 第 1 步兜底。%s"
+                  % (hint, ("\n" + err.strip()[-300:]) if a.verbose else ""), file=sys.stderr)
             return 2
 
         vid = os.path.basename(picked).split(".")[0]
         cues = _read_sub(picked)
         if not cues:
-            print("字幕文件解析出来是空的（格式 %s），退回妙记。" % os.path.basename(picked), file=sys.stderr)
+            print("字幕文件解析出来是空的（格式 %s，退出码 2）。按 SKILL.md 第 1 步兜底。" % os.path.basename(picked),
+                  file=sys.stderr)
             return 2
         text = cues_to_text(cues, vid)
 
