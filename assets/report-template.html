@@ -236,6 +236,52 @@ a.fig:hover{transform:translate(-2px,-2px);box-shadow:7px 7px 0 var(--ink)}
 .fig .read::before{content:"读出";font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--red);margin-right:8px;vertical-align:2px}
 .fig .note{font-size:11.5px;color:#5b574e;line-height:1.7;border-top:2px dotted #c9c1b2;padding-top:7px}
 
+/* ---------- 画面重绘（figures[].sketch：把原片画面用代码画回来） ---------- */
+.sketch{margin:0 0 10px;border:2.5px solid var(--ink);background:var(--paper);box-shadow:4px 4px 0 var(--ink);padding:10px 12px 12px;position:relative}
+.sk-tag{
+  display:inline-block;font-family:var(--mono);font-size:9.5px;font-weight:700;letter-spacing:.14em;
+  color:var(--paper);background:var(--red);padding:2px 6px;margin-bottom:8px;
+}
+.sk-svg{display:block;width:100%;max-width:460px;height:auto;margin:0 auto}
+.sk-svg .sk-box{fill:var(--white);stroke:var(--ink);stroke-width:3}
+.sk-svg .sk-n.sk-t-yellow .sk-box{fill:var(--yellow)}
+.sk-svg .sk-n.sk-t-red .sk-box{fill:var(--red)}
+.sk-svg .sk-n.sk-t-ink .sk-box{fill:var(--ink)}
+.sk-svg .sk-t{fill:var(--ink);font-family:var(--sans);font-weight:900}
+.sk-svg .sk-sub{fill:var(--muted);font-family:var(--mono);font-weight:500}
+.sk-svg .sk-n.sk-t-red .sk-t,.sk-svg .sk-n.sk-t-ink .sk-t{fill:var(--paper)}
+.sk-svg .sk-n.sk-t-red .sk-sub,.sk-svg .sk-n.sk-t-ink .sk-sub{fill:var(--paper);opacity:.82}
+.sk-svg .sk-e{stroke:var(--ink);stroke-width:2.5;fill:none}
+.sk-svg .sk-ah{fill:var(--ink)}
+.sk-svg .sk-elb{fill:var(--white);stroke:var(--ink);stroke-width:2}
+.sk-svg .sk-et{fill:var(--ink);font-family:var(--mono);font-weight:700}
+/* slides：幻灯片要点页 */
+.sk-slide{background:var(--white);padding:0}
+.sk-slide .sk-tag{margin:10px 12px 8px}
+.sk-slide-t{font-family:var(--mono);font-size:12.5px;font-weight:700;letter-spacing:.06em;background:var(--ink);color:var(--paper);padding:8px 12px}
+.sk-slide ul{list-style:none;padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px}
+.sk-slide li{font-size:14px;line-height:1.5;padding:5px 10px 5px 24px;position:relative;border:2px solid var(--ink);background:var(--paper)}
+.sk-slide li::before{content:"■";position:absolute;left:8px;top:4px;font-size:10px;color:var(--red)}
+.sk-slide li.hit{background:var(--yellow);font-weight:900;box-shadow:3px 3px 0 var(--ink)}
+/* bars：数字条 */
+.sk-bars{background:var(--white);display:flex;flex-direction:column;gap:8px}
+.sk-bars .sk-tag{align-self:flex-start}
+.sk-bar{display:grid;grid-template-columns:minmax(48px,auto) 1fr auto;gap:10px;align-items:center}
+.sk-bar-k{font-family:var(--mono);font-size:12.5px;font-weight:700}
+.sk-bar-tr{display:block;height:22px;border:2.5px solid var(--ink);background:var(--paper)}
+.sk-bar-tr i{display:block;height:100%;background:var(--ink)}
+.sk-bar.top .sk-bar-tr i{background:var(--red)}
+.sk-bar-v{font-family:var(--mono);font-size:12.5px;font-weight:700}
+/* compare：对比表（整张表自带外框，不套 .sketch 的框） */
+.sk-cmpw{padding:0;border:0;background:none;box-shadow:none}
+.sk-cmpw .sk-tag{margin:0 0 6px}
+.sk-cmp{width:100%;border-collapse:collapse;font-size:13px;background:var(--white);border:2.5px solid var(--ink);box-shadow:4px 4px 0 var(--ink);table-layout:fixed}
+.sk-cmp th,.sk-cmp td{border:2px solid var(--ink);padding:8px 10px;text-align:left;line-height:1.55;vertical-align:top}
+.sk-cmp th{background:var(--ink);color:var(--paper);font-family:var(--mono);font-size:12.5px;font-weight:700}
+.sk-cmp th.win{background:var(--red)}
+.sk-cmp th.sk-cmp-k,.sk-cmp td.sk-cmp-k{background:var(--paper);color:var(--ink);font-family:var(--mono);font-weight:700;font-size:12px;white-space:nowrap;width:22%}
+.sk-cmp td.win{background:var(--yellow);font-weight:700}
+
 /* ---------- 速查表 ---------- */
 .matrix{margin-top:26px;border:var(--bd);background:var(--white);box-shadow:var(--hard);overflow-x:auto}
 .matrix table{width:100%;border-collapse:collapse;font-size:13px}
@@ -292,6 +338,20 @@ a.fig:hover{transform:translate(-2px,-2px);box-shadow:7px 7px 0 var(--ink)}
   font-weight:700;margin-right:10px;vertical-align:1px;
 }
 .blurb b::after{content:" ·";color:#c9c1b2}
+
+/* ---------- 关键词标签（meta.关键词，人话搜索词，一眼扫到） ---------- */
+.kwline{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.kwline span{
+  font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.02em;
+  background:var(--white);border:2px solid var(--ink);padding:2px 8px;box-shadow:2px 2px 0 var(--ink);
+}
+.kwline span:first-child{background:var(--yellow)}
+
+/* ---------- 顶部阅读进度条 ---------- */
+.prog{
+  position:fixed;left:0;top:0;height:4px;width:0;z-index:90;background:var(--red);
+  border-right:2px solid var(--ink);pointer-events:none;transition:width .08s linear;
+}
 
 /* ---------- 页脚 ---------- */
 footer{margin-top:74px;border-top:3px solid var(--ink);padding:32px 0 56px;display:grid;grid-template-columns:1.4fr 1fr;gap:28px;align-items:start}
@@ -475,7 +535,8 @@ body.locked{overflow:hidden}
 @media print{
   body{background:#fff}
   .cls:hover{transform:none}
-  .tabtoc,.drawer,.scrim,.snap{display:none!important}
+  .tabtoc,.drawer,.scrim,.snap,.totop,.prog{display:none!important}
+  .fig,.sketch,.sk-cmp{break-inside:avoid}
 }
 </style>
 </head>
@@ -644,6 +705,7 @@ body.locked{overflow:hidden}
 </div>
 
 <!-- ===== 移动端目录抽屉：<1024px 时 rail 隐藏，改为右边缘左滑 / 点黄标签拉出 ===== -->
+<div class="prog" id="prog" aria-hidden="true"></div>
 <button class="tabtoc" id="tabtoc" aria-controls="drawer" aria-expanded="false">目录</button>
 <div class="scrim" id="scrim" aria-hidden="true"></div>
 <nav class="drawer" id="drawer" aria-label="目录抽屉">
@@ -703,6 +765,7 @@ body.locked{overflow:hidden}
   var nodes = Array.prototype.slice.call(rail.querySelectorAll('.node'));
   var targets = nodes.map(function(n){ return document.getElementById(n.getAttribute('href').slice(1)); });
   var totop = document.getElementById('totop');
+  var prog = document.getElementById('prog');
   var drawer = document.getElementById('drawer');
   var tabtoc = document.getElementById('tabtoc');
   var scrim = document.getElementById('scrim');
@@ -768,6 +831,7 @@ body.locked{overflow:hidden}
     var max = document.documentElement.scrollHeight - window.innerHeight;
     var p = max > 0 ? Math.min(1, Math.max(0, y / max)) : 0;
     fill.style.height = (p * span).toFixed(1) + 'px';
+    if (prog) prog.style.width = (p * 100).toFixed(1) + '%';
 
     var line = y + window.innerHeight * 0.35, cur = 0;
     for (var i = 0; i < tops.length; i++){
@@ -839,7 +903,7 @@ body.locked{overflow:hidden}
     ].join(';').replace(/&/g, '&amp;').replace(/"/g, "'");
 
     var clone = document.body.cloneNode(true);
-    var drop = clone.querySelectorAll('script, #snap, #totop, #tabtoc, .rail, .drawer, .scrim');
+    var drop = clone.querySelectorAll('script, #snap, #totop, #tabtoc, #prog, .rail, .drawer, .scrim');
     for (var k = 0; k < drop.length; k++) drop[k].parentNode.removeChild(drop[k]);
 
     var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '">' +

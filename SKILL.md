@@ -23,21 +23,22 @@ description: Video-Report · 把一段视频（B 站、YouTube、抖音、本地
 | 命令 | 作用 |
 | --- | --- |
 | `python scripts/transcript.py get <编号> --vault <库根>` / `save <字幕.txt> --bvid <编号> --vault <库根>` | **字幕缓存**：存过一条，下次直接取存货，不再下载、转写、等妙记 |
+| `python scripts/transcript.py fetch <链接或BV号> --vault <库根>` | **平台字幕直取**（yt-dlp，秒级）：B 站 CC / YouTube 字幕直接写成 `<库根>/_字幕/<编号>.txt`。退出码 2/3（没字幕 / 没装 yt-dlp）就退回妙记；B 站要登录态加 `--cookies-from-browser edge` |
 | `python scripts/prepare.py <transcript.txt> -o outline.md [--title 原题 --desc 简介]` | 字幕 → 骨架：清洗口播、断句、判形态、提金句与数字清单；带上标题/简介还会列出「疑似听错词」 |
 | `python scripts/coverage.py <transcript.txt> <spec.json\|报告.html>` | 覆盖度：原片讲到而报告没提的专名 / 数字 / 高频词，低于阈值退出码 1；另列「断言回指」与「原话逐字」提示 |
 | `python scripts/frames.py <视频> --out 帧目录` | **按画面变化抽关键帧**：换页才收、几乎一样的去重，jpg 自带时间码（`00-01-30.jpg`）。默认 PyAV；没装 PyAV、或视频 ≥30 分钟且本机有 ffmpeg 时自动走 ffmpeg，`--engine ffmpeg` 可强制 |
 | `python scripts/visuals.py <帧目录> --transcript 字幕.txt --out 工作表.md` | 抽帧对齐：帧 + 最近一句口播 → 待填的图文表（没字幕时靠它立骨架） |
 | `python scripts/scaffold.py <spec.json> --out 报告.html --md 笔记.md` | 规格 → 成稿 HTML + 笔记（导航、抽屉、图标、简介位、页脚全自动） |
 | `python scripts/check.py 报告.html` | 按体量分级质检，退出码 0 才算可交付 |
-| `python scripts/run.py <spec.json> --out 报告.html --md 笔记.md --vault <库根>` | **一条命令跑完**：出稿 → 质检 → 刷书架 / 索引 / 总台 |
+| `python scripts/run.py <spec.json> --out 报告.html --md 笔记.md --vault <库根> --transcript 字幕.txt` | **一条命令跑完**：出稿 → 质检 → 覆盖度 → 刷书架 / 索引 / 总台，只回几行结论 |
 | `python scripts/library.py "<知识库根目录>"` | 全库 → `00-书架.html` + `_索引.json` + 重写总台的四个标记块 |
 | `python scripts/library.py "<库根>" --find DNS` | 库里查书：标题 / 关键词 / 标签 / 章节名 / 一句话 / 简介 / 作者七处匹配，按命中数排序 |
 
-`run.py` 的开关：`--strict`（有 `⚠` 也退出码 1）、`--time`（打印各阶段耗时）、`--find 词`（不落库，只查书）、`--quiet`、`--no-check`、`--today YYYY-MM-DD`。
+`run.py` 的开关：`--transcript 字幕.txt`（别名 `--coverage`，顺带跑覆盖度，只回一行；`--min 0.75` 调专名下限）、`--strict`（有 `⚠` 也退出码 1）、`--time`（打印各阶段耗时）、`--find 词`（不落库，只查书）、`--quiet`、`--no-check`、`--today YYYY-MM-DD`。
 
-顺序：`transcript.py get`（有缓存就直接用）→ `prepare` → 写 spec → `run.py`（一次出稿、质检、落库）→ `coverage.py` 补漏 → 需要看渲染时再 `shot.py`。没字幕或画面里有图文，先插一步 `visuals.py`。
+顺序：`transcript.py get`（有缓存直接用）→ `transcript.py fetch`（直取平台字幕，秒级；失败再走妙记并 `save`）→ `prepare` → 写 spec → `run.py --transcript 字幕.txt`（一次出稿、质检、覆盖度、落库）。画面里有图文要重画，先插一步 `frames.py` + `visuals.py`。
 
-**别把简单的事拆成六次调用**：一次 `run.py` 顶替 scaffold + check + library 三个来回，模型只读一行结论，省下的就是等待时间。质检出 `✗` 才回去改 spec 重跑；`⚠` 是提示，不影响交付。
+**别把简单的事拆成六次调用**：一次 `run.py --transcript` 顶替 scaffold + check + coverage + library 四个来回，模型只读几行结论，省下的就是等待时间。质检出 `✗` 才回去改 spec 重跑；`⚠` 是提示，不影响交付。
 
 ## 知识库体系：一个视频在库里的一生
 
@@ -68,7 +69,14 @@ python scripts/transcript.py get <编号> --vault "<库根>"     # 命中：打�
 ```
 
 - 命中 → 直接拿这份字幕进第 2 步，**不要**再去调转写。
-- 没命中 → 走下面的转写；拿到 `transcript.txt` 后存一份，下次就不用等：
+- 没命中 → **先试平台字幕直取**（yt-dlp，秒级，不走下载转写）：
+
+```bash
+python scripts/transcript.py fetch "<视频链接或BV号>" --vault "<库根>"            # 退出码 0 = 已写进 _字幕/<编号>.txt
+python scripts/transcript.py fetch "<链接>" --vault "<库根>" --cookies-from-browser edge   # B 站字幕要登录态时加
+```
+
+  退出码 2（平台没给字幕）或 3（本机没装 yt-dlp）→ 才走下面的妙记；拿到 `transcript.txt` 后存一份，下次就不用等：
 
 ```bash
 python scripts/transcript.py save "<transcript.txt>" --bvid <编号> --vault "<库根>"
@@ -76,7 +84,7 @@ python scripts/transcript.py save "<transcript.txt>" --bvid <编号> --vault "<�
 
 字幕存在 `<库根>/_字幕/<编号>.txt`；`<编号>` 就是 `meta.编号`（B 站 `BV…`、YouTube 视频 id、抖音数字 id）。
 
-没缓存时，在 `doubao-video-extract` Skill 根目录执行：
+妙记那条路：在 `doubao-video-extract` Skill 根目录执行：
 
 ```bash
 python scripts/minutes/social_video_to_minutes.py "<url>" --run-lark
@@ -137,6 +145,7 @@ L / XL 通常还会有：章节轴 `chapters`、原话 `quotes`、深入层 `dep
 - **原话 `quotes`**：逐字引用字幕 + 时间码 + 一句「为什么值得记」；删掉解读那句会显得结论是你编的，就留，否则不留。**只引字幕里真实出现过的话**，不改写、不拼接。**整张卡就是一个 `<a>`**，点哪儿都跳回原片那句话；时间码本身不是按钮。
 - **时间码必须真**：每个 `t` 对应原片那一句 / 那一帧，而且点得动。章节轴、原话、图文、步骤、坑都自动接深链——**整行 / 整卡可点，不加按钮、不加小箭头**。
 - **原片图文 `figures`**：时间码 + 类型（幻灯片 / 架构图 / 代码 / 终端 / 表格 / 手写）+ 画面里写了什么 + 一句解读。转写写**结构**（有哪些块、块之间什么关系、图上逐字写着的专名与数字），解读只写三种之一：它替代了哪句口播、它补了什么口播没说的、它和口播哪里矛盾。**口播与画面冲突以画面为准**，并在 `note` 里留一句「口播说 X，画面是 Y」。收图只看一条：这一帧出现了口播里没有的新数字、新结构、新代码、新对比；人脸、标题页、B-roll、装饰一律不收，报告里**不嵌原片截图**。上限 S 2 / M 3 / L 6 / XL 8 张。
+- **画面重绘 `figures[].sketch`（可选，画得出才画）**：那一帧本身是结构——框+箭头（`flow`，2–6 节点 / ≤10 边）、幻灯片要点页（`slides`，2–6 条，`hit` 标高亮行）、一组数字（`bars`，2–6 条）、维度对比（`compare`，2–4 列）——就照画面抄成 sketch，脚本用同一套四色版式画进图文卡（不嵌图）。节点名、数字逐字照画面，**不把口播才提的东西加进框里**；实拍、人脸、动画过程、讲不出重点的页不写 sketch。写法见 `references/spec.md`。
 - **坑 `traps`** 必须能复现：触发条件 → 现象 → 规避动作。
 - **代码块 `codeblock`**：并列讲多个语法 / 格式对象时，每卡附一份与原片画面一致的完整样例；**严格按真实语法编写**——缩进、引号、注释、闭括号、类型写法都要能解析，不要把语法省略成伪代码。行内高亮只认 `k`（键）/`v`（值）/`p`（符号）/`c`（注释）/`q`（字符串引号）。
 - **原片没有的延伸内容**在页脚注明「整理者补充，非原片内容」；能不加就不加。
@@ -173,10 +182,10 @@ python scripts/scaffold.py spec.json --out "<知识库>/<分类>/<标题>-速读
 ## 第 5 步：落库（一条命令，不要手改总台）
 
 ```bash
-python scripts/run.py spec.json --out "<库>/<分类>/<标题>-速读报告.html" --md "<库>/<分类>/<标题>.md" --vault "<库根>"
+python scripts/run.py spec.json --out "<库>/<分类>/<标题>-速读报告.html" --md "<库>/<分类>/<标题>.md" --vault "<库根>" --transcript 字幕.txt
 ```
 
-出稿、质检、书架、索引、总台**一次做完**。总台的统计行、分类表、标签区、全部视频表都由 `library.py` 按库内笔记重写，**不需要你加行、也不需要你补标签**——手写那一步就是最慢也最容易忘的地方。
+出稿、质检、覆盖度、书架、索引、总台**一次做完**。总台的统计行、分类表、标签区、全部视频表都由 `library.py` 按库内笔记重写，**不需要你加行、也不需要你补标签**——手写那一步就是最慢也最容易忘的地方。
 
 - 总台里只有四对注释标记（`<!--vr:stats-->` `<!--vr:cats-->` `<!--vr:tags-->` `<!--vr:table-->`）之间的内容是生成的，标记块外的文字脚本不碰。
 - 新分类第一次出现时，分类表会自动多一行；「预留分类」那段注释是给人看的，手动划掉即可，不影响生成。
@@ -184,14 +193,17 @@ python scripts/run.py spec.json --out "<库>/<分类>/<标题>-速读报告.html
 
 ## 第 6 步：交付前自检
 
+`run.py --transcript` 已经替你把质检和覆盖度跑过一遍，这里只在需要时补跑：
+
 ```bash
-python scripts/check.py 报告.html                    # 分级质检，✗ 必修
-python scripts/coverage.py 字幕.txt spec.json        # 漏了要补：专名 <75% 或数字 <60% 退出码 1
-python <html skill>/scripts/shot.py 报告.html        # 期望 STATUS: OK / consoleErrors: 0
+python scripts/check.py 报告.html                    # 只改了模板或手改了 HTML 才单独跑，✗ 必修
+python scripts/coverage.py 字幕.txt spec.json        # 没带 --transcript 时补跑：专名 <75% 或数字 <60% 退出码 1
+python <html skill>/scripts/shot.py 报告.html        # L/XL、改了模板、或质检报溢出/导航问题时才截图（期望 STATUS: OK / consoleErrors: 0）
 ```
 
-- `coverage.py` 还会列两张单子：**断言回指**（哪几句判断在字幕里找不到落点——找不到就删，或标「整理者补充」）和**原话核对**（`quotes` 是否逐字对得上字幕）。这两项只是提示，不改退出码。
-- 再扫两眼：每张卡的样例是同一份数据吗？390px 下除表格外没有横向溢出吗？原话是不是真的来自字幕？
+- `coverage.py` 还会列两张单子：**断言回指**（哪几句判断在字幕里找不到落点——找不到就删，或标「整理者补充」）和**原话核对**（`quotes` 与字幕的距离：逐字 / 近似 ≤2 字算对上，标了 `fixed` 的也算；>2 字才列「对不上」）。这两项只是提示，不改退出码。
+- **S / M 级（多数视频）默认不截图**：质检全绿、结构没动就直接交付，省掉最慢的浏览器往返；要复核只截桌面 + 390px 各一张，别逐屏看。
+- 再扫两眼：每张卡的样例是同一份数据吗？390px 下除表格外没有横向溢出吗？原话是不是真的来自字幕？sketch 里的节点名、数字是不是照画面抄的？
 - 长片额外看一眼：只看报告，能不能复述原片的论证过程（而不只是记住结论）？
 
 **手机上看**（用户说「发我手机上 / 导出 PDF / 导出图片」时）：四条现成路径，按成本从低到高选，不为它加新依赖——
@@ -209,11 +221,11 @@ python <html skill>/scripts/shot.py 报告.html        # 期望 STATUS: OK / con
 
 | 环节 | 常见浪费 | 做法 |
 | --- | --- | --- |
-| 取字幕 | 同一个视频又走一遍转写、反复重试、把整段字幕贴进上下文 | 先 `transcript.py get` 查缓存；拿到 `transcript.txt` 就只读 `prepare.py` 的骨架，原文按段取 |
+| 取字幕 | 同一个视频又走一遍转写、反复重试、把整段字幕贴进上下文 | 先 `transcript.py get` 查缓存；没缓存先 `fetch` 秒取平台字幕（失败才回妙记）；只读 `prepare.py` 的骨架，原文按段取 |
 | 读规则 | 每次开工把 6 份 references 全读一遍 | 只在撞到问题时读对应那一份 |
 | 写 spec | 边写边想结构，改三遍 | 先定体量与章节，一次写完再跑 |
-| 出稿质检 | scaffold、check、library 分三次调用 | 一次 `run.py` |
-| 视觉复核 | 每篇都截图逐屏看 | S/M 级只在交付前看一次；L/XL 才建议复核 |
+| 出稿质检 | scaffold、check、coverage、library 分四次调用 | 一次 `run.py --transcript` |
+| 视觉复核 | 每篇都截图逐屏看 | S/M 默认不截；L/XL、改模板、或质检报溢出时跑一次 `shot.py` |
 | 落库 | 手改总台表格 | 不需要了 |
 
 S 级短片（≤4 分钟）的合理预期是**两三分钟**：读骨架 → 写 spec → `run.py` → 交付。L 级要写 3000 字以上、还要核对原话与时间码，慢是必然的，但慢在「写」，不该慢在流程。
@@ -224,6 +236,7 @@ S 级短片（≤4 分钟）的合理预期是**两三分钟**：读骨架 → �
 - **给原片加戏**：为了凑够「几章、几条、多少字」硬编原片没说的判断——报告比原片厚，不等于比原片多。
 - **把长片压成短片**：9 分钟的视频只剩结论、没有原片怎么论证的——等于替用户做了「这些不重要」的判断，他不知道你砍了什么。
 - **编原话、编时间码**：原话必须逐字来自字幕，时间码必须对得上；宁可少引一条。
+- **给 sketch 加戏**：画面里没有的框、数字、维度不要画进去；拿不准就不写 sketch，只留 `what/read`。
 - **留死的时间码**：写着 04:27 却不能点，读者只能自己去拖进度条。时间码一律走 `chapters` / `quotes` / `figures` 字段，脚本会把整行 / 整张卡接成深链；手写进正文的裸时间码等于废掉。
 - **没字幕就假装有原话**：ASR 结果、画面文字都不是原话，标清楚来源；看不清就写「看不清」，不要用「大概讲了」补空。
 - **手改成品 HTML**：下一次生成又被覆盖，应该改 spec 或改模板。
@@ -237,7 +250,7 @@ S 级短片（≤4 分钟）的合理预期是**两三分钟**：读骨架 → �
 | 文件 | 内容 |
 | --- | --- |
 | `references/scale.md` | 体量分级、长片厚度来源、覆盖度标准 |
-| `references/visual-source.md` | 没字幕怎么取文本、抽帧节奏、图文解读四步与各类图的读法 |
+| `references/visual-source.md` | 没字幕怎么取文本、抽帧节奏、图文解读四步、各类图的读法与画面重绘 `sketch` 四图型 |
 | `references/spec.md` | spec.json 全字段 |
 | `references/design-system.md` | token、组件、导航、响应式 |
 | `references/vault-integration.md` | 目录、命名、分类、总台、书架 |

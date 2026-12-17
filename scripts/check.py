@@ -134,6 +134,22 @@ def run(path):
         add("pass" if f_read >= n_fig else "warn", "每张图文都有一句解读",
             "%d 张图，%d 条解读：转写不是目的" % (n_fig, f_read))
 
+        # 画面重绘（figures[].sketch → 内联 SVG / 版式组件）：不超图文数、只认四种图型、flow 不超 6 节点
+        n_sk = len(re.findall(r'class="sketch sk-', html))
+        if n_sk:
+            add("pass" if n_sk <= n_fig else "warn", "画面重绘不超图文数",
+                "%d 张重绘 / %d 张图文" % (n_sk, n_fig) if n_sk > n_fig else "")
+            kinds = {k: len(re.findall(r'class="sketch sk-%s"' % k, html))
+                     for k in ("flow", "slide", "bars", "cmpw")}
+            add("pass", "画面重绘（sketch）",
+                "%d 张（流程 %d · 幻灯片 %d · 数字 %d · 对比 %d）"
+                % (n_sk, kinds["flow"], kinds["slide"], kinds["bars"], kinds["cmpw"]))
+            flows = re.findall(r'<svg class="sk-svg".*?</svg>', html, re.S)
+            if flows:
+                cnt = [len(re.findall(r'class="sk-n', x)) for x in flows]
+                add("pass" if all(2 <= k <= 6 for k in cnt) else "warn", "flow 节点 2–6 个",
+                    "节点数 %s" % cnt if any(not 2 <= k <= 6 for k in cnt) else "%d 张流程图" % len(flows))
+
     n_deep = len(re.findall(r'<details class="deep">', html))
     add("pass", "深入层折叠（%s 级）" % tier,
         "%d 个（%s 级典型 ≥%d，原片有机制可展开再放）" % (n_deep, tier, T["deep"]))

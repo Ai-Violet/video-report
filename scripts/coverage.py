@@ -133,8 +133,46 @@ def claim_report(said, target):
     }
 
 
-def quote_report(spec, said):
-    """quotes 是否逐字来自字幕：去标点空白后做连续子串比对（改了字就对不上）。"""
+def _lev(a, b):
+    """a 与 b 的最小编辑距离（b 可多截尾巴：min(最后一行) 允许 quote 是 b 的子串）。"""
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i] + [0] * len(b)
+        for j, cb in enumerate(b, 1):
+            cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb))
+        prev = cur
+    return min(prev)
+
+
+def _quote_dist(qflat, saidflat, tol=2):
+    """原话与字幕的最小编辑距离：0=逐字命中，1–2=近似（多半是修正了 ASR 错字），>tol 或找不到=对不上。"""
+    if qflat in saidflat:
+        return 0
+    if len(qflat) < 4:
+        return 99
+    import difflib
+    sm = difflib.SequenceMatcher(None, qflat, saidflat)
+    m = sm.find_longest_match(0, len(qflat), 0, len(saidflat))
+    if m.size < max(4, int(len(qflat) * 0.5)):
+        return 99
+    best = 99
+    base = m.b - m.a
+    for off in range(-tol - 2, tol + 3):
+        s = base + off
+        if s < 0:
+            continue
+        w = saidflat[s: s + len(qflat) + tol]
+        if not w:
+            continue
+        best = min(best, _lev(qflat, w))
+        if best == 0:
+            return 0
+    return best
+
+
+def quote_report(spec, said, tol=2):
+    """quotes 是否来自字幕：逐字命中 / 近似（≤tol 字，多为修正 ASR 错字）/ 对不上。
+    标了 "fixed": true 的原话，校改过的字不算错（状态仍记录，但不算对不上）。"""
     flat_said = _flat(said)
     rows = []
     for sec in spec.get("sections") or []:
@@ -142,7 +180,17 @@ def quote_report(spec, said):
             t = q.get("text") or ""
             if not t.strip():
                 continue
-            rows.append((_flat(t) in flat_said, q.get("t", ""), re.sub(r"<[^>]+>", "", t)))
+            dist = _quote_dist(_flat(t), flat_said, tol)
+            fixed = bool(q.get("fixed"))
+            if dist == 0:
+                status = "verbatim"
+            elif dist <= tol:
+                status = "near"
+            elif fixed:
+                status = "fixed"
+            else:
+                status = "miss"
+            rows.append((status, q.get("t", ""), re.sub(r"<[^>]+>", "", t), dist, fixed))
     return rows
 
 
@@ -225,7 +273,8 @@ def main():
             "keywords": {"hit": k_ok, "all": k_all, "missing": k_miss},
             "gold": {"hit": g_ok, "all": g_all},
             "claims": r["claims"],
-            "quotes": [{"verbatim": ok, "t": tt, "text": text} for ok, tt, text in r["quotes"]],
+            "quotes": [{"status": st, "verbatim": st == "verbatim", "dist": dist, "fixed": fx,
+                        "t": tt, "text": text} for st, tt, text, dist, fx in r["quotes"]],
             "pass": not fails, "fails": fails,
         }, ensure_ascii=False, indent=2))
     else:
@@ -253,11 +302,19 @@ def main():
                         print("   - %2.0f%% [%s] %s" % (it["score"] * 100, it["label"], it["text"][:44]))
         qs = r.get("quotes") or []
         if qs:
-            q_ok = sum(1 for ok, _, _ in qs if ok)
-            print("%s 原话逐字 %d/%d 能在字幕里对上" % ("✓" if q_ok == len(qs) else "·", q_ok, len(qs)))
-            for ok, tt, text in qs:
-                if not ok:
-                    print("   对不上（改写过 / 拼接过 / 抄错；ASR 错字校正过的算正常）：%s  「%s」" % (tt, text[:40]))
+            q_v = sum(1 for st, *_ in qs if st == "verbatim")
+            q_n = sum(1 for st, *_ in qs if st == "near")
+            q_f = sum(1 for st, *_ in qs if st == "fixed")
+            q_m = sum(1 for st, *_ in qs if st == "miss")
+            print("%s 原话 %d/%d 能在字幕里对上（逐字 %d · 近似 %d · 标 fixed %d）"
+                  % ("✓" if q_m == 0 else "·", q_v + q_n + q_f, len(qs), q_v, q_n, q_f))
+            for st, tt, text, dist, _fx in qs:
+                if st == "miss":
+                    print("   对不上（改写过 / 拼接过 / 抄错；ASR 错字校正过的在 quotes 里加 \"fixed\": true）：%s  「%s」"
+                          % (tt, text[:40]))
+                elif st == "near":
+                    print("   近似 %d 字（多半是改了 ASR 错字；确认无误可加 \"fixed\": true）：%s  「%s」"
+                          % (dist, tt, text[:40]))
         print("")
         print("结论：%s" % ("覆盖度达标" if not fails else "报告脱离了原片 —— " + "；".join(fails)))
     return 1 if fails else 0
