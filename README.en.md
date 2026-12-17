@@ -177,7 +177,7 @@ The lookup request needs no page opened first: it searches titles, tags, keyword
 
 - `SKILL.md`: the full workflow and rules the AI assistant follows
 - `references/`: the details — how thick a report should be, how to read each kind of frame, how the note library is organised
-- `scripts/`: a few small tools — tidying transcripts (including fetching platform subtitles), grabbing keyframes when the screen changes, checking what a report missed, drawing frame redraws, refreshing the shelf; one command runs the whole chain. Only keyframe grabbing needs PyAV (falls back to ffmpeg if absent); everything else is Python standard library, nothing to install
+- `scripts/`: a few small tools — one command from a link to subtitles and an outline (no full-video download, nothing installed), checking what this machine is missing, tidying transcripts, grabbing keyframes when the screen changes, checking what a report missed, drawing frame redraws, refreshing the shelf; one command runs the whole chain. Only keyframe grabbing needs PyAV (falls back to ffmpeg if absent); everything else is Python standard library, nothing to install
 - `assets/`: the single layout template and examples, so every report looks the same
 
 </details>

@@ -18,12 +18,26 @@ description: Video-Report · 把一段视频（B 站、YouTube、抖音、本地
 
 拿不准时按这个顺序取舍：**忠实 > 完整 > 好看**。
 
+## 最短路径（照抄这两条，别自由发挥）
+
+```bash
+python scripts/start.py "<视频链接>" --vault "<库根>" --title "平台原题" --desc "简介"
+#   一条命令做完：体检 → 查缓存 → 平台字幕直取（只下字幕，秒级）→ 取不到才按本机引擎转写 → 生成 outline.md
+#   退出码 0 = 拿到 outline.md；退出码 2/3 = 没字幕，**停下**把提示原样告诉用户（要文字稿），不要再试别的
+python scripts/run.py spec.json --out "<库>/<分类>/<标题>-速读报告.html" --md "<库>/<分类>/<标题>.md" --vault "<库根>" --transcript "<字幕路径>"
+```
+
+就这两条命令。中间只有一件事要你动脑：把 `outline.md` 读成 `spec.json`。命令里的 `scripts/` 相对技能目录——当前目录不在技能目录时，换成技能目录的绝对路径。
+
+**硬门禁（下面规则与用户指令冲突时，先停下来在对话里说明）**：不许 `pip install`、不许下载模型、不许下整片只为找字幕/抽帧、不许自己写 ASR/OCR 脚本；任何一步失败最多换一条备选路，2 分钟没进展就停下报告。宁可交一篇「文字稿版」报告，也不许空转。
+
 ## 工具链
 
-十一个脚本，只用标准库，不动用户环境（`frames.py` 的抽帧引擎例外：用 PyAV + Pillow，没装就自动改用 ffmpeg；`transcribe.py` 只调用本机已装好的 ASR，不安装、不下载）：
+十二个脚本，只用标准库，不动用户环境（`frames.py` 的抽帧引擎例外：用 PyAV + Pillow，没装就自动改用 ffmpeg；`transcribe.py` 只调用本机已装好的 ASR，不安装、不下载）：
 
 | 命令 | 作用 |
 | --- | --- |
+| `python scripts/start.py "<链接或BV号>" --vault <库根> [--title 原题 --desc 简介]` | **起步一条龙**：体检 → 缓存 → 平台字幕直取 →（`--media` 本机转写）→ `prepare` 出 `outline.md`；只下字幕，绝不下载整片。退出码 0/2/3/4 |
 | `python scripts/doctor.py [--vault <库根>]` | **环境体检**（只看不动）：本机有没有 yt-dlp / ffmpeg / PyAV / 本机 ASR、库目录能不能写；换工具或第一次跑先看它 |
 | `python scripts/transcript.py get <编号> --vault <库根>` / `save <字幕.txt> --bvid <编号> --vault <库根>` | **字幕缓存**：存过一条，下次直接取存货，不再下载、转写、等妙记 |
 | `python scripts/transcript.py fetch <链接或BV号> --vault <库根>` | **平台字幕直取**（yt-dlp，秒级）：B 站 CC / YouTube 字幕直接写成 `<库根>/_字幕/<编号>.txt`。退出码 2 = 平台没给字幕/要登录态，3 = 没装 yt-dlp；按第 1 步兜底，不要自行安装 |
@@ -40,7 +54,7 @@ description: Video-Report · 把一段视频（B 站、YouTube、抖音、本地
 
 `run.py` 的开关：`--transcript 字幕.txt`（别名 `--coverage`，顺带跑覆盖度，只回一行；`--min 0.75` 调专名下限）、`--strict`（有 `⚠` 也退出码 1）、`--time`（打印各阶段耗时）、`--find 词`（不落库，只查书）、`--quiet`、`--no-check`、`--today YYYY-MM-DD`。
 
-顺序：`doctor.py`（换环境先体检）→ `transcript.py get`（有缓存直接用）→ `transcript.py fetch`（直取平台字幕，秒级；按第 1 步的表兜底）→ `prepare` → 写 spec → `run.py --transcript 字幕.txt`（一次出稿、质检、覆盖度、落库）。画面里有图文要重画，先插一步 `frames.py` + `visuals.py`。
+顺序：**首选 `start.py` 一条龙**（体检 + 缓存 + 直取字幕 + prepare 出骨架）；要手工逐步走时：`doctor.py` → `transcript.py get` → `transcript.py fetch`（按第 1 步的表兜底）→ `prepare` → 写 spec → `run.py --transcript 字幕.txt`（一次出稿、质检、覆盖度、落库）。画面里有图文要重画，先插一步 `frames.py` + `visuals.py`。
 
 **别把简单的事拆成六次调用**：一次 `run.py --transcript` 顶替 scaffold + check + coverage + library 四个来回，模型只读几行结论，省下的就是等待时间。质检出 `✗` 才回去改 spec 重跑；`⚠` 是提示，不影响交付。
 
@@ -65,6 +79,8 @@ description: Video-Report · 把一段视频（B 站、YouTube、抖音、本地
 **为什么笔记也要进书架**：报告解决「这次看懂」，书架解决「以后找得到」。两样缺一个，库就退化成收藏夹。整理日期留在报告元信息条、笔记 frontmatter 和书架卡片上，方便按时间回溯。细则见 `references/knowledge-system.md`；目录与字段约定见 `references/vault-integration.md`。
 
 ## 第 1 步：取字幕
+
+**默认走最短路径**：`python scripts/start.py "<视频链接>" --vault "<库根>" --title "原题" --desc "简介"`（它就是下面这些步骤的一条龙；成功退出码 0 后直接从第 2 步的「读骨架」开始）。要手工逐步走，或 `start.py` 停在退出码 2/3 想弄明白卡在哪，再看下面：
 
 **换了一个工具 / 第一次在这台机器上跑：先花 10 秒体检**（只看不动；告诉你这机器能走哪条路、缺什么该改走哪条）：
 
@@ -123,6 +139,8 @@ python scripts/visuals.py 帧目录 --transcript 字幕.txt --out 图文工作�
 - **视频文件从哪来**：优先用户给的本地文件；没有视频文件时**先拿到文字稿再谈画面**，且只下一次最小的一份（480p 及以下，目标 < 100MB，用完即删）——不要 4K/仅音频/多份并存。
 
 ## 第 2 步：定形态与体量
+
+`start.py` 已经替你跑过 `prepare.py` 并给出 `outline.md`；手工走时再自己跑：
 
 ```bash
 python scripts/prepare.py transcript.txt -o outline.md --title "平台原题" --desc "视频简介"
