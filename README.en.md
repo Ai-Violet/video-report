@@ -11,7 +11,7 @@ This is a skill for AI assistants. Once installed, send the assistant a video li
 
 It fits tutorials, explainers and educational videos — anything with substance. Music-only or pure-entertainment videos with no narration and no on-screen information are beyond its help.
 
-**Not tied to one assistant.** It is a standard `SKILL.md` plus plain Python scripts, so Claude Code, Codex, Cursor, DeepSeek Harness and any other skill-capable assistant run the same flow. Nothing requires a vendor service, and when there are no subtitles it stops and asks you for a transcript instead of quietly downloading gigabytes.
+**Not tied to one assistant.** It is a standard `SKILL.md` plus plain Python scripts, so Claude Code, Codex, Cursor, Gemini CLI, DeepSeek Harness and any other skill-capable assistant run the same flow. Nothing requires a vendor service, and when there are no subtitles it stops and asks you for a transcript instead of quietly downloading gigabytes. **No Obsidian required either**: drop `--vault` and the one-page report and note land in whatever folder you name.
 
 ---
 

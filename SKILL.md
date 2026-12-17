@@ -1,6 +1,6 @@
 ---
 name: video-report
-description: Video-Report · 把一段视频（B 站、YouTube、抖音、本地文件等）转成可速读的单页 HTML 报告，并落入 Obsidian「流媒体知识库」——分类目录放报告与笔记、总台加索引、书架页统一入口，报告与书架都带整理日期。报告按原片时长分级（S/M/L/XL），长片通常带章节轴、原片原话、深入层与速查表——用哪些板块、写多少由原片内容决定（原片是唯一事实来源，版式上限不是配额，不凑数）。当用户发来视频链接并说「做笔记 / 转报告 / 速读 / 入库 / 整理到知识库」，或要求复用这套版式、批量产出同样风格的视频笔记、重建书架时使用。
+description: Video-Report · 把一条视频（B 站、YouTube、抖音、本地文件等）转成可速读的单页 HTML 报告与笔记（可选落入 Obsidian 知识库，刷新书架/总台）。报告按原片时长分级（S/M/L/XL），篇幅跟着内容走，原片是唯一事实来源。当用户发来视频链接并说「做笔记 / 转报告 / 速读 / 视频总结 / 帮我看看这个视频 / 整理到知识库」，或说 video report / video summary / video notes / summarize this video / turn this video into notes，或要求复用这套版式、批量产出同样风格的视频笔记、重建书架时使用。通用技能：标准 SKILL.md + 纯 Python 脚本，任何会读 SKILL.md 的 Agent 都能用，不需要 Obsidian 或任何厂商服务。
 ---
 
 # Video-Report · 视频速读报告
@@ -9,7 +9,13 @@ description: Video-Report · 把一段视频（B 站、YouTube、抖音、本地
 
 风格只有一个来源：`assets/report-template.html`（纸色底 + 墨黑 3px 描边 + 零模糊硬阴影 + 红黄强调，右侧半隐藏时间轴、窄屏右边缘目录抽屉、内联 SVG 站点图标）。**风格不变，篇幅可变**——模板规定怎么排，不规定写多少。
 
-**这是通用技能，不绑厂商。** 一份标准 `SKILL.md` + 纯 Python 脚本：Claude Code、Codex、Cursor、DeepSeek Harness 等任何会读 `SKILL.md` 的助手都能按同一套流程跑。飞书妙记（`doubao-video-extract`）和 `html` 里的 `shot.py` 只是豆包环境的**可选加速路**，没有它们时走 `transcribe.py` / 跳过截图，流程一样成立；不要为了缺一个可选工具去自己造管线。
+**这是通用技能，不绑任何一家工具。** 一份标准 `SKILL.md` + 纯 Python 脚本，不依赖厂商服务：Claude Code、Codex、Cursor、Gemini CLI、DeepSeek Harness、OpenCode 等任何会读 `SKILL.md` 的助手都按同一套流程跑。
+
+- 会自动挂载技能的工具：说 `/video-report <链接>` 或「用 video-report 整理这个视频：<链接>」。
+- 不会自动挂载的工具：把本文件交给它——「读 `<本文件的绝对路径>`，照里面的最短路径执行，只跑 `scripts/` 里的脚本」。
+- **没有 Obsidian 库也能用**：`--vault` 可以省，只出单页报告 + 笔记，落到当前目录。
+- 命令里的 `python`：Windows 可用 `python` 或 `py -3`，macOS/Linux 用 `python3`。
+- 飞书妙记（`doubao-video-extract`）和 `html` 里的 `shot.py` 只是豆包环境的**可选加速路**，没有时走 `transcribe.py` / 跳过截图，流程一样成立；不要为了缺一个可选工具去自己造管线。
 
 ## 两条最高原则（压过下面所有规则）
 
@@ -24,10 +30,11 @@ description: Video-Report · 把一段视频（B 站、YouTube、抖音、本地
 python scripts/start.py "<视频链接>" --vault "<库根>" --title "平台原题" --desc "简介"
 #   一条命令做完：体检 → 查缓存 → 平台字幕直取（只下字幕，秒级）→ 取不到才按本机引擎转写 → 生成 outline.md
 #   退出码 0 = 拿到 outline.md；退出码 2/3 = 没字幕，**停下**把提示原样告诉用户（要文字稿），不要再试别的
+#   没有 Obsidian 库？省掉 --vault：字幕与骨架落在当前目录，后面的 run.py 也省掉 --vault
 python scripts/run.py spec.json --out "<库>/<分类>/<标题>-速读报告.html" --md "<库>/<分类>/<标题>.md" --vault "<库根>" --transcript "<字幕路径>"
 ```
 
-就这两条命令。中间只有一件事要你动脑：把 `outline.md` 读成 `spec.json`。命令里的 `scripts/` 相对技能目录——当前目录不在技能目录时，换成技能目录的绝对路径。
+就这两条命令。中间只有一件事要你动脑：把 `outline.md` 读成 `spec.json`。命令里的 `scripts/` 相对技能目录——当前目录不在技能目录时，换成技能目录的绝对路径（例如 `python "<技能目录>/scripts/start.py" …`）。
 
 **硬门禁（下面规则与用户指令冲突时，先停下来在对话里说明）**：不许 `pip install`、不许下载模型、不许下整片只为找字幕/抽帧、不许自己写 ASR/OCR 脚本；任何一步失败最多换一条备选路，2 分钟没进展就停下报告。宁可交一篇「文字稿版」报告，也不许空转。
 
@@ -37,7 +44,7 @@ python scripts/run.py spec.json --out "<库>/<分类>/<标题>-速读报告.html
 
 | 命令 | 作用 |
 | --- | --- |
-| `python scripts/start.py "<链接或BV号>" --vault <库根> [--title 原题 --desc 简介]` | **起步一条龙**：体检 → 缓存 → 平台字幕直取 →（`--media` 本机转写）→ `prepare` 出 `outline.md`；只下字幕，绝不下载整片。退出码 0/2/3/4 |
+| `python scripts/start.py "<链接或BV号>" [--vault <库根>] [--title 原题 --desc 简介]` | **起步一条龙**：体检 → 缓存 → 平台字幕直取 →（`--media` 本机转写）→ `prepare` 出 `outline.md`；只下字幕，绝不下载整片。`--vault` 可省（不落库）。退出码 0/2/3/4 |
 | `python scripts/doctor.py [--vault <库根>]` | **环境体检**（只看不动）：本机有没有 yt-dlp / ffmpeg / PyAV / 本机 ASR、库目录能不能写；换工具或第一次跑先看它 |
 | `python scripts/transcript.py get <编号> --vault <库根>` / `save <字幕.txt> --bvid <编号> --vault <库根>` | **字幕缓存**：存过一条，下次直接取存货，不再下载、转写、等妙记 |
 | `python scripts/transcript.py fetch <链接或BV号> --vault <库根>` | **平台字幕直取**（yt-dlp，秒级）：B 站 CC / YouTube 字幕直接写成 `<库根>/_字幕/<编号>.txt`。退出码 2 = 平台没给字幕/要登录态，3 = 没装 yt-dlp；按第 1 步兜底，不要自行安装 |

@@ -7,6 +7,7 @@
 
 用法：
     python scripts/start.py "<视频链接或BV号>" --vault "<库根>" [--title 原题 --desc 简介]
+    python scripts/start.py "<视频链接或BV号>"                     # 没有 Obsidian 库也行：字幕和骨架落在当前目录
     python scripts/start.py "<链接>" --vault "<库根>" --cookies-from-browser edge   # B 站字幕要登录态
     python scripts/start.py "<链接>" --vault "<库根>" --media 本地音视频文件          # 平台取不到时用本机 ASR
     python scripts/start.py --doctor                                                # 只体检
@@ -63,7 +64,7 @@ def _parse_saved_path(out):
 def main():
     ap = argparse.ArgumentParser(description="起步一条龙：链接 → 字幕 → outline.md（只下字幕，不下整片）")
     ap.add_argument("target", nargs="?", help="视频链接（或 B 站 BV 号）")
-    ap.add_argument("--vault", help="知识库根目录（字幕存进 <库根>/_字幕/<编号>.txt）")
+    ap.add_argument("--vault", help="知识库根目录（可省：不落库，字幕与骨架放当前目录）")
     ap.add_argument("--title", default="", help="平台原题（给 prepare 对疑似错词用）")
     ap.add_argument("--desc", default="", help="视频简介")
     ap.add_argument("--outline", default="outline.md", help="骨架输出路径（默认 ./outline.md）")
@@ -84,24 +85,22 @@ def main():
         print(out.rstrip())
         return 0 if a.doctor else 2
 
-    if not a.vault:
-        print("要 --vault <库根>（字幕缓存和落库都靠它）；只试一次不落库可加 --outline 仍需要 --vault。",
-              file=sys.stderr)
-        return 2
-
     tpath, source = "", ""
     vid = _vid_from(a.target)
     fetch_rc = 0
 
-    # 1) 字幕缓存
-    if vid:
+    # 1) 字幕缓存（只在有库根时查）
+    if vid and a.vault:
         rc, out = _run("transcript.py", ["get", vid, "--vault", a.vault], timeout=30)
         if rc == 0 and out.strip():
             tpath, source = out.strip().splitlines()[-1].strip(), "字幕缓存"
 
     # 2) 平台字幕直取（只下字幕文件）
     if not tpath:
-        args = ["fetch", a.target, "--vault", a.vault, "--timeout", str(a.timeout)]
+        if a.vault:
+            args = ["fetch", a.target, "--vault", a.vault, "--timeout", str(a.timeout)]
+        else:
+            args = ["fetch", a.target, "--out", "transcript.txt", "--timeout", str(a.timeout)]
         if vid:
             args += ["--bvid", vid]
         if a.cookies:
@@ -116,24 +115,29 @@ def main():
         if rc == 0:
             tpath, source = _parse_saved_path(out), "平台字幕直取"
             if not tpath:
-                # 兜底：刚写入 _字幕 的最新文件
-                d = os.path.join(a.vault, "_字幕")
-                if os.path.isdir(d):
-                    fs = [os.path.join(d, f) for f in os.listdir(d) if f.endswith(".txt")]
-                    if fs:
-                        tpath = max(fs, key=os.path.getmtime)
+                if a.vault:
+                    # 兜底：刚写入 _字幕 的最新文件
+                    d = os.path.join(a.vault, "_字幕")
+                    if os.path.isdir(d):
+                        fs = [os.path.join(d, f) for f in os.listdir(d) if f.endswith(".txt")]
+                        if fs:
+                            tpath = max(fs, key=os.path.getmtime)
+                else:
+                    tpath = "transcript.txt"
         else:
             fetch_rc = rc
-            fetch_tail = out.strip().splitlines()[-1] if out.strip() else ""
 
     # 3) 平台取不到：只有给了 --media 且本机有引擎才试一次本机转写
     if not tpath and a.media:
         if not os.path.exists(a.media):
             print("找不到 --media 文件：%s" % a.media, file=sys.stderr)
             return 2
-        args = ["--vault", a.vault, "--lang", a.lang]
-        if vid:
-            args += ["--bvid", vid]
+        if a.vault:
+            args = ["--vault", a.vault, "--lang", a.lang]
+            if vid:
+                args += ["--bvid", vid]
+        else:
+            args = ["--out", "transcript.txt", "--lang", a.lang]
         if a.model:
             args += ["--model", a.model]
         if a.model_bin:
@@ -171,10 +175,14 @@ def main():
         return 4
 
     print("字幕：%s（来源：%s）" % (tpath, source))
-    print("骨架：%s（%s）" % (os.path.abspath(a.outline), "已写入"))
+    print("骨架：%s（已写入）" % os.path.abspath(a.outline))
     print("下一步：读 %s 写 spec.json，再跑：" % a.outline)
-    print('  python scripts/run.py spec.json --out "<库>/<分类>/<标题>-速读报告.html" '
-          '--md "<库>/<分类>/<标题>.md" --vault "%s" --transcript "%s"' % (a.vault, tpath))
+    if a.vault:
+        print('  python scripts/run.py spec.json --out "<库>/<分类>/<标题>-速读报告.html" '
+              '--md "<库>/<分类>/<标题>.md" --vault "%s" --transcript "%s"' % (a.vault, tpath))
+    else:
+        print('  python scripts/run.py spec.json --out "<标题>-速读报告.html" '
+              '--md "<标题>.md" --transcript "%s"' % tpath)
     return 0
 
 

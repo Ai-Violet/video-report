@@ -11,7 +11,7 @@
 
 它适合教程、讲解、科普这类有内容的视频。纯音乐、纯娱乐、没有任何讲解和画面信息的视频，它帮不上忙。
 
-**不挑工具。** 它是一份标准 `SKILL.md` + 纯 Python 脚本，Claude Code、Codex、Cursor、DeepSeek Harness 等任何支持技能的助手都能按同一套流程跑；没有一个必须联网的步骤，没字幕时也只会停下来向你要文字稿，不会偷偷下载几个 G 的东西。
+**不挑工具。** 它是一份标准 `SKILL.md` + 纯 Python 脚本，Claude Code、Codex、Cursor、Gemini CLI、DeepSeek Harness 等任何支持技能的助手都能按同一套流程跑；没有一个必须联网的步骤，没字幕时也只会停下来向你要文字稿，不会偷偷下载几个 G 的东西。**没有 Obsidian 也能用**：省掉 `--vault`，单页报告和一条笔记直接落在你指定的文件夹。
 
 ---
 
