@@ -23,9 +23,9 @@
 
 ## 抽帧节奏
 
-- 粗扫每 20–30 秒一帧，先拿到全场地图；`visuals.py` 会把它对齐到最近一句口播。
-- 切换密集段（代码滚动、动画、翻页快）按 2–5 秒补帧。
-- 同一张图停留超过 15 秒 —— 那是重点，必收。
+- 先跑 `frames.py` 按画面变化扫一遍（1 秒采样、换页才算、几乎一样的去重、≥20 秒保底留一张、上限 60 张）。它给的是**全场地图**，不是最终入选。
+- 切镜密集段（代码滚动、动画、翻页快）把 `--step` 降到 0.5、`--min-gap` 降到 1 补帧，或按 2–5 秒手动补。
+- 同一张图停留超过 15 秒 —— 那是重点，必收（`frames.py` 的保底帧就是为它设的）。
 - 一帧里出现新数字、新结构、新代码、新对比表，才值得进报告；人脸、标题页、B-roll、纯装饰一律跳过。
 - 报告篇幅上限：S 2 张、M 3 张、L 6 张、XL 8 张。超了说明你在抄幻灯片，不是在读它。
 
@@ -54,15 +54,25 @@
 ## 工具
 
 ```bash
+python scripts/frames.py 视频.mp4 --out 帧目录                         # 按画面变化抽关键帧（换页才收 + 去重 + 时间码命名）
+python scripts/frames.py 视频.mp4 --out 帧目录 --step 0.5 --min-gap 1  # 切镜密集段补帧
+python scripts/frames.py 视频.mp4 --out 帧目录 --engine ffmpeg          # 强制走 ffmpeg
 python scripts/visuals.py 帧目录 --transcript 字幕.txt --out 工作表.md
 python scripts/visuals.py 帧目录 --transcript 字幕.txt --json > figures.json
 ```
 
-输出一张待填表（时间码 / 帧文件 / 附近口播 / 类型 / 画面里有什么 / 读出）和一份 `figures` JSON 骨架，填完直接贴进对应章节的 spec。
+`frames.py` 出 `HH-MM-SS.jpg` + `manifest.json`（时间码 / 文件 / 分数 / 原因：`first` `scene` `interval`）。两个引擎：
+
+| 引擎 | 何时用 | 参数口径 |
+| --- | --- | --- |
+| **PyAV**（默认） | 装有 `av` + `pillow`，视频 < 30 分钟 | `--step 1.0`，`--scene 0.10`（32×18 灰度平均绝对差），`--min-gap 2`，`--max-gap 20`，`--same 0.02`，`--max 60` |
+| **ffmpeg**（备选） | 没装 PyAV；或视频 ≥ `--ffmpeg-over`（默认 1800 秒）且本机有 ffmpeg；或 `--engine ffmpeg` | `select='eq(n,0)+gt(scene,…)*gte(t-prev_selected_t,…)+gte(t-prev_selected_t,…)'`，`--scene` 默认 0.30（ffmpeg 的 scene 分） |
+
+两个都没有就 `pip install av pillow`，或装 ffmpeg 加进 PATH（`--ffmpeg-bin` 指定路径）；再没有就把平台关键帧 / 系统截图 / 用户自己截的帧按时间码命名放进目录，`visuals.py` 只负责对齐与出表，不负责解码。测过：96 秒 480p 视频 PyAV 抽出 12 张约 1 秒，9 分钟视频约 4 秒。
+
+`visuals.py` 输出一张待填表（时间码 / 帧文件 / 附近口播 / 类型 / 画面里有什么 / 读出）和一份 `figures` JSON 骨架，填完直接贴进对应章节的 spec。
 
 帧文件名认 `00-01-30`、`00_01_30`、`t=90s`、`0090` 这些写法，序号前缀会自动丢掉。认不出时间码的帧按 20 秒顺排，并在工作表顶部打 ⚠，**必须人工核对**。
-
-本机没有 ffmpeg 时，抽帧交给已有工具（平台的视频关键帧、系统截图、用户自己截），`visuals.py` 只负责对齐与出表，不负责解码。
 
 ## 硬规则（`scaffold.py` 与 `check.py` 会抓）
 

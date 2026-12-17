@@ -18,13 +18,14 @@ description: Video-Report · 把一段视频（B 站、YouTube、抖音、本地
 
 ## 工具链
 
-八个脚本，只用标准库，不动用户环境：
+九个脚本，只用标准库，不动用户环境（`frames.py` 的抽帧引擎例外：用 PyAV + Pillow，没装就自动改用 ffmpeg）：
 
 | 命令 | 作用 |
 | --- | --- |
 | `python scripts/transcript.py get <编号> --vault <库根>` / `save <字幕.txt> --bvid <编号> --vault <库根>` | **字幕缓存**：存过一条，下次直接取存货，不再下载、转写、等妙记 |
 | `python scripts/prepare.py <transcript.txt> -o outline.md [--title 原题 --desc 简介]` | 字幕 → 骨架：清洗口播、断句、判形态、提金句与数字清单；带上标题/简介还会列出「疑似听错词」 |
 | `python scripts/coverage.py <transcript.txt> <spec.json\|报告.html>` | 覆盖度：原片讲到而报告没提的专名 / 数字 / 高频词，低于阈值退出码 1；另列「断言回指」与「原话逐字」提示 |
+| `python scripts/frames.py <视频> --out 帧目录` | **按画面变化抽关键帧**：换页才收、几乎一样的去重，jpg 自带时间码（`00-01-30.jpg`）。默认 PyAV；没装 PyAV、或视频 ≥30 分钟且本机有 ffmpeg 时自动走 ffmpeg，`--engine ffmpeg` 可强制 |
 | `python scripts/visuals.py <帧目录> --transcript 字幕.txt --out 工作表.md` | 抽帧对齐：帧 + 最近一句口播 → 待填的图文表（没字幕时靠它立骨架） |
 | `python scripts/scaffold.py <spec.json> --out 报告.html --md 笔记.md` | 规格 → 成稿 HTML + 笔记（导航、抽屉、图标、简介位、页脚全自动） |
 | `python scripts/check.py 报告.html` | 按体量分级质检，退出码 0 才算可交付 |
@@ -86,15 +87,18 @@ python scripts/minutes/social_video_to_minutes.py "<url>" --run-lark
 - 字幕是口播转写，专有名词常错（TOML 会被写成 "Tomail"）。**以画面与常识为准**：`prepare.py` 的「疑似错词」表（见第 2 步）会拿标题/简介里的专名去对字幕里的近似词，那张表就是要你去核的名单。
 - **时间码一定要留，而且要能点**：章节轴、原话、图文、编号步骤、坑的每一处时间码都会自动接成原片深链（B 站 `?t=秒`、YouTube `&t=秒`、其它 `#t=秒`），点一下就跳回那一段。报告里不该出现「死的时间码」——读者看到 04:27 却跳不过去，等于让他自己去拖进度条。步骤和坑带 `t` 时，整张卡就是一个链接（不是卡片旁边挂个小按钮）。
 
-**没有字幕时不硬撑，按四级阶梯取文本**（细则见 `references/visual-source.md`）：平台字幕 → 本机 ASR → 画面文字（抽帧转写）→ 用户给的文稿。证据等级：字幕原文 > 画面上的字 > ASR > 推断；指不回上一级的句子删掉。纯录屏、代码演示这类「只有画面」的片子，画面文字就是主文本，不要再假装有原话。
+**没有字幕时不硬撑，按四级阶梯取文本**（细则见 `references/visual-source.md`）：平台字幕 → 本机 ASR → 画面文字（用 `frames.py` 抽关键帧后转写）→ 用户给的文稿。证据等级：字幕原文 > 画面上的字 > ASR > 推断；指不回上一级的句子删掉。纯录屏、代码演示这类「只有画面」的片子，画面文字就是主文本，不要再假装有原话。有人声没字幕的，先 ASR 拿文本，`frames.py` 的帧只当画面证据。
 
-抽帧后先对齐再写：
+要画面证据时先抽关键帧，再对齐口播：
 
 ```bash
+python scripts/frames.py 视频.mp4 --out 帧目录                       # 按画面变化抽：换页才收 + 去重 + 时间码命名
 python scripts/visuals.py 帧目录 --transcript 字幕.txt --out 图文工作表.md
 ```
 
-它按时间码把每帧接到最近一句口播，出表 + `figures` JSON 骨架；帧名没有时间码的会打 ⚠，必须人工核对。本机没有 ffmpeg 时，抽帧交给平台关键帧 / 系统截图 / 用户，脚本只负责对齐。
+- `frames.py` 默认 1 秒采样一次、帧差 ≥0.10 算换页、离上一张已收 ≥20 秒保底留一张、上限 60 张（`--step/--scene/--min-gap/--max-gap/--max` 可调）。每张 jpg 自带时间码，`manifest.json` 记着每张的分数与原因。
+- 引擎：**PyAV 主路**（装了 `av` + `pillow` 就用）；没装 PyAV、或视频 ≥30 分钟且本机有 ffmpeg、或 `--engine ffmpeg` 时走 ffmpeg（`scene` 阈值默认 0.30）；两个都没有就把平台关键帧 / 系统截图 / 用户给的帧放进目录，`visuals.py` 只负责对齐。
+- `visuals.py` 按时间码把每帧接到最近一句口播，出表 + `figures` JSON 骨架；帧名没有时间码的会打 ⚠，必须人工核对。
 
 ## 第 2 步：定形态与体量
 

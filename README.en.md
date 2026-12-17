@@ -112,7 +112,7 @@ Not every video has subtitles. It switches approach by situation:
 
 - **Subtitles exist**: read them directly.
 - **Speech only, no subtitles**: transcribe first, then organise. But the transcription is never quoted as "the author's words" — a word the machine misheard doesn't count as something the author said.
-- **Pictures only** (screen recordings, code demos, silent cuts): read the text on screen. Whatever the screen says becomes the body text.
+- **Pictures only** (screen recordings, code demos, silent cuts): read the text on screen. Whatever the screen says becomes the body text. It does not flip through every frame — it grabs one only when the screen changes to a new page, drops near-duplicates, then lines each up with what was being said.
 
 Slides, architecture diagrams and code screenshots the author put on screen are not skipped either. Each figure is first "copied down" — which blocks it contains, what words are written on it — then explained in one line: "what this figure shows". A figure copied without an explanation never enters the report.
 
@@ -172,7 +172,7 @@ The lookup request needs no page opened first: it searches titles, tags, keyword
 
 - `SKILL.md`: the full workflow and rules the AI assistant follows
 - `references/`: the details — how thick a report should be, how to read each kind of frame, how the note library is organised
-- `scripts/`: a few small tools — tidying transcripts, checking report quality, refreshing the shelf; one command runs the whole chain, Python standard library only, nothing to install
+- `scripts/`: a few small tools — tidying transcripts, grabbing keyframes when the screen changes, checking report quality, refreshing the shelf; one command runs the whole chain. Only keyframe grabbing needs PyAV (falls back to ffmpeg if absent); everything else is Python standard library, nothing to install
 - `assets/`: the single layout template and examples, so every report looks the same
 
 </details>
