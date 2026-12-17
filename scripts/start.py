@@ -3,14 +3,19 @@
 """起步一条龙：链接 → 字幕 → 报告骨架（outline.md）。只用标准库。
 
 它把第 1–2 步里所有「会走错」的分支收进一个脚本：
-  体检 → 查字幕缓存 → 平台字幕直取（yt-dlp，秒级）→（仅当本机有引擎）本机转写 → prepare 出骨架
+  体检 → 查字幕缓存 → 平台字幕直取（yt-dlp，秒级）→ 取不到才走 ASR（只下最小音频，不下整片）→ prepare 出骨架
 
 用法：
     python scripts/start.py "<视频链接或BV号>" --vault "<库根>" [--title 原题 --desc 简介]
     python scripts/start.py "<视频链接或BV号>"                     # 没有 Obsidian 库也行：字幕和骨架落在当前目录
     python scripts/start.py "<链接>" --vault "<库根>" --cookies-from-browser edge   # B 站字幕要登录态
-    python scripts/start.py "<链接>" --vault "<库根>" --media 本地音视频文件          # 平台取不到时用本机 ASR
+    python scripts/start.py "<链接>" --vault "<库根>" --media 本地音视频文件          # 用本地文件转写
+    python scripts/start.py "<链接>" --vault "<库根>" --api                          # 强制走云 ASR（需配 key）
     python scripts/start.py --doctor                                                # 只体检
+
+无字幕时：本机有已装好的 ASR 引擎，或环境里配了云 ASR key（VR_ASR_API_KEY / OPENAI_API_KEY /
+GROQ_API_KEY），会自动用 yt-dlp 只下最小音频（≤64kbps 优先，通常十几 MB）再转写；
+两者都没有 → 停下来向用户要文字稿，不安装、不下模型、不下整片视频。
 
 退出码：
     0  拿到字幕并生成 outline（打印：字幕路径 + 骨架路径 + 下一条命令）
@@ -22,21 +27,33 @@
 """
 
 import argparse
+import importlib.util
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
 
-def _run(script, args, timeout=180):
+def _has_ytdlp():
+    if shutil.which("yt-dlp"):
+        return True
+    try:
+        return importlib.util.find_spec("yt_dlp") is not None
+    except Exception:
+        return False
+
+
+def _run(script, args, timeout=180, cwd=None):
     env = dict(os.environ)
     env.setdefault("PYTHONUTF8", "1")
     p = subprocess.run([sys.executable, os.path.join(HERE, script)] + list(args),
-                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout, env=env)
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout, env=env, cwd=cwd)
     out = (p.stdout or b"").decode("utf-8", "ignore")
     return p.returncode, out
 
@@ -72,8 +89,11 @@ def main():
     ap.add_argument("--cookies-from-browser", help="从浏览器读登录态：edge / chrome / firefox")
     ap.add_argument("--langs", default="", help="字幕语言优先级（默认交给 transcript.py）")
     ap.add_argument("--timeout", type=int, default=120, help="yt-dlp 超时秒数（默认 120）")
-    ap.add_argument("--media", help="本地音视频文件：平台取不到字幕时，仅用本机已装好的 ASR 转写")
-    ap.add_argument("--lang", default="zh", help="本机转写语言（默认 zh）")
+    ap.add_argument("--media", help="本地音视频文件：平台取不到字幕时，用已有引擎/云 key 转写")
+    ap.add_argument("--no-auto-audio", action="store_true",
+                    help="平台没字幕时不自动下最小音频（默认：有本机引擎或云 ASR key 时只下音频转写）")
+    ap.add_argument("--api", action="store_true", help="转写时强制走云 ASR（OpenAI 兼容，需配 key）")
+    ap.add_argument("--lang", default="zh", help="转写语言（默认 zh；英文视频写 en）")
     ap.add_argument("--model", help="faster-whisper 模型名/本地目录（默认用已缓存的）")
     ap.add_argument("--model-bin", help="whisper-cli 的本地 ggml 模型")
     ap.add_argument("--doctor", action="store_true", help="只做环境体检")
@@ -127,37 +147,73 @@ def main():
         else:
             fetch_rc = rc
 
-    # 3) 平台取不到：只有给了 --media 且本机有引擎才试一次本机转写
-    if not tpath and a.media:
-        if not os.path.exists(a.media):
-            print("找不到 --media 文件：%s" % a.media, file=sys.stderr)
+    # 3) 平台取不到字幕：走 ASR（有现成引擎/云 key 才用；只下最小音频，不下整片视频）
+    tmp_audio_dir = None
+    media = a.media
+    if not tpath:
+        if media and not os.path.exists(media):
+            print("找不到 --media 文件：%s" % media, file=sys.stderr)
             return 2
-        if a.vault:
-            args = ["--vault", a.vault, "--lang", a.lang]
-            if vid:
-                args += ["--bvid", vid]
-        else:
-            args = ["--out", "transcript.txt", "--lang", a.lang]
-        if a.model:
-            args += ["--model", a.model]
-        if a.model_bin:
-            args += ["--model-bin", a.model_bin]
-        rc, out = _run("transcribe.py", [a.media] + args, timeout=3600)
-        if rc == 0:
-            m = re.search(r"本机转写完成：(.+?)（\d+\s*段", out)
-            tpath, source = (m.group(1).strip() if m else out.strip().splitlines()[-1]), "本机转写"
-        else:
-            print(out.strip().splitlines()[-1] if out.strip() else "本机转写失败", file=sys.stderr)
+        engine_ok = False
+        if not media and not a.no_auto_audio:
+            rc_eng, _oe = _run("transcribe.py", ["--check"], timeout=60)
+            engine_ok = (rc_eng == 0)
+            if engine_ok and _has_ytdlp():
+                tmp_audio_dir = tempfile.mkdtemp(prefix="vr-start-aud-")
+                aargs = ["audio", a.target, "--timeout", str(min(a.timeout, 180))]
+                if a.cookies:
+                    aargs += ["--cookies", a.cookies]
+                if a.cookies_from_browser:
+                    aargs += ["--cookies-from-browser", a.cookies_from_browser]
+                rc_a, out_a = _run("transcript.py", aargs, timeout=min(a.timeout, 180) + 30, cwd=tmp_audio_dir)
+                if rc_a == 0:
+                    m = re.search(r"音频已下载：(.+?)（([0-9.]+)\s*MB", out_a)
+                    if m:
+                        p = m.group(1).strip()
+                        if not os.path.isabs(p):
+                            p = os.path.join(tmp_audio_dir, p)
+                        if os.path.exists(p):
+                            media = p
+                            print("平台没给字幕 → 只下最小音频（%s MB，不下整片视频）…" % m.group(2))
+                else:
+                    tail = out_a.strip().splitlines()[-1] if out_a.strip() else ""
+                    print("只下音频失败：%s" % tail, file=sys.stderr)
+        if media:
+            if a.vault:
+                args = ["--vault", a.vault, "--lang", a.lang]
+                if vid:
+                    args += ["--bvid", vid]
+            else:
+                args = ["--out", "transcript.txt", "--lang", a.lang]
+            if a.model:
+                args += ["--model", a.model]
+            if a.model_bin:
+                args += ["--model-bin", a.model_bin]
+            if a.api:
+                args += ["--api"]
+            rc, out = _run("transcribe.py", [media] + args, timeout=3600)
+            if rc == 0:
+                m = re.search(r"转写完成：(.+?)（\d+\s*段", out)
+                tpath = (m.group(1).strip() if m else out.strip().splitlines()[-1])
+                if not os.path.isabs(tpath) and not os.path.exists(tpath):
+                    tpath = os.path.join(os.getcwd(), tpath)
+                source = "本机转写" if ("本机" in out or "faster" in out or "whisper-cli" in out) else "云 ASR"
+            else:
+                lines = out.strip().splitlines() if out.strip() else []
+                print(lines[-1] if lines else "转写失败", file=sys.stderr)
+    if tmp_audio_dir:
+        shutil.rmtree(tmp_audio_dir, ignore_errors=True)
 
     if not tpath or not os.path.exists(tpath):
-        print("没拿到字幕（不是失败，是规则要求：不许自己下整片、装 ASR、手写 OCR）。")
-        if a.media:
-            print("本机转写也没成功（可能没装引擎/没缓存模型），不要换着法子重试。")
+        print("没拿到字幕（不是失败，是规则要求：不许自己下整片、装包、下模型、手写 OCR）。")
+        if media:
+            print("ASR 也没成功（可能没装引擎/没缓存模型/没配云 key），不要换着法子重试。")
         hint = []
         if not a.cookies_from_browser and not a.cookies:
             hint.append("若平台要登录态：加 --cookies-from-browser edge 再试一次")
-        if not a.media:
-            hint.append("也可让用户给本地音视频（--media，本机有引擎时转写）")
+        if not media:
+            hint.append("也可让用户给本地音视频（--media）或文字稿/字幕文件")
+            hint.append("想全自动转写：设 VR_ASR_API_KEY（或 OPENAI_API_KEY / GROQ_API_KEY）走云 ASR")
         print("请这样告诉用户：这条视频平台没给字幕——请给我文字稿或字幕文件，或换一条有字幕的链接。")
         if hint:
             print("（备选：%s）" % "；".join(hint))

@@ -11,7 +11,7 @@ This is a skill for AI assistants. Once installed, send the assistant a video li
 
 It fits tutorials, explainers and educational videos — anything with substance. Music-only or pure-entertainment videos with no narration and no on-screen information are beyond its help.
 
-**Not tied to one assistant.** It is a standard `SKILL.md` plus plain Python scripts, so Claude Code, Codex, Cursor, Gemini CLI, DeepSeek Harness and any other skill-capable assistant run the same flow. Nothing requires a vendor service, and when there are no subtitles it stops and asks you for a transcript instead of quietly downloading gigabytes. **No Obsidian required either**: drop `--vault` and the one-page report and note land in whatever folder you name.
+**Not tied to one assistant.** It is a standard `SKILL.md` plus plain Python scripts, so Claude Code, Codex, Cursor, Gemini CLI, DeepSeek Harness and any other skill-capable assistant run the same flow. Nothing requires a vendor service, and when there are no subtitles it stops and asks you for a transcript instead of quietly downloading gigabytes (the one exception: with a local engine or a cloud key already set up, it downloads only the smallest audio track — typically around 15 MB for 30 minutes — to transcribe). **No Obsidian required either**: drop `--vault` and the one-page report and note land in whatever folder you name.
 
 ---
 
@@ -113,8 +113,8 @@ What a long video adds is "how it moved from the problem to the conclusion" — 
 Not every video has subtitles. It switches approach by situation:
 
 - **Subtitles exist**: fetched straight from the platform in seconds; if unavailable, transcribed instead.
-- **Speech only, no subtitles**: transcribe first, then organise. But the transcription is never quoted as "the author's words" — a word the machine misheard doesn't count as something the author said.
-- **Pictures only** (screen recordings, code demos, silent cuts): read the text on screen. Whatever the screen says becomes the body text. It does not flip through every frame — it grabs one only when the screen changes to a new page, drops near-duplicates, then lines each up with what was being said.
+- **Speech only, no subtitles**: transcribe first, then organise. It downloads only the smallest audio track (around 15 MB for 30 minutes, never the full video) and transcribes it if a local engine or a cloud transcription key is already set up. Without either, it stops and asks you for a transcript — it never installs anything or downloads models. The transcription is never quoted as "the author's words" — a word the machine misheard doesn't count as something the author said.
+- **Pictures only** (screen recordings, code demos, silent cuts): read the text on screen. Whatever the screen says becomes the body text. It does not flip through every frame — it grabs one only when the screen changes to a new page, drops near-duplicates, then lines each up with what was being said. When there are many frames, they are tiled into a nine-grid overview sheet first, and single frames are opened only where detail is needed.
 
 Slides, architecture diagrams and code screenshots the author put on screen are not skipped either. Each figure is first "copied down" — which blocks it contains, what words are written on it — then explained in one line: "what this figure shows". A figure copied without an explanation never enters the report.
 

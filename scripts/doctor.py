@@ -118,6 +118,18 @@ def inspect(vault=None):
         asr_note = "缺：没有可用的本机 ASR。没字幕时不要自己装、不要手搓；向用户要文字稿"
     d["asr"] = {"ok": bool(asr_ok), "ver": "", "note": asr_note}
 
+    key = ""
+    for k in ("VR_ASR_API_KEY", "OPENAI_API_KEY", "GROQ_API_KEY"):
+        if os.environ.get(k, "").strip():
+            key = k
+            break
+    d["cloud_asr"] = {
+        "ok": bool(key),
+        "ver": key,
+        "note": ("已配置 %s：无字幕时只下最小音频（≤64k），走云 ASR（OpenAI 兼容接口）" % key) if key
+        else "未配置云 ASR key（VR_ASR_API_KEY / OPENAI_API_KEY / GROQ_API_KEY）——按规则不自动申请，可不填",
+    }
+
     if vault:
         v = os.path.abspath(vault)
         ok = os.path.isdir(v) and os.access(v, os.W_OK)
@@ -141,18 +153,21 @@ def main():
         return 0
 
     print("环境体检（只看不动）")
-    for k in ("python", "yt_dlp", "ffmpeg", "pyav", "asr", "vault"):
+    for k in ("python", "yt_dlp", "ffmpeg", "pyav", "asr", "cloud_asr", "vault"):
         if k not in d:
             continue
         v = d[k]
         mark = "✓" if v["ok"] else "✗"
         ver = (" " + v["ver"]) if v.get("ver") else ""
-        print("  [%s] %-7s%s — %s" % (mark, k, ver, v["note"]))
+        print("  [%s] %-9s%s — %s" % (mark, k, ver, v["note"]))
 
-    if d["yt_dlp"]["ok"]:
-        print("字幕路：先 transcript.py fetch 直取平台字幕；取不到再按 SKILL.md 第 1 步兜底。")
-    elif d["asr"]["ok"]:
-        print("字幕路：不能直取平台字幕；拿到音视频后跑 transcribe.py（用本机已有引擎）。")
+    can_asr = d["asr"]["ok"] or d["cloud_asr"]["ok"]
+    if d["yt_dlp"]["ok"] and can_asr:
+        print("字幕路：先 transcript.py fetch 直取平台字幕；取不到自动只下最小音频（transcript.py audio）再转写（本机引擎或云 ASR）。")
+    elif d["yt_dlp"]["ok"]:
+        print("字幕路：能直取平台字幕；没有字幕时没有可用 ASR——不要自行安装或下载模型，直接向用户要文字稿/字幕文件（或让用户配云 ASR key）。")
+    elif can_asr:
+        print("字幕路：不能直取平台字幕；拿到音视频后跑 transcribe.py（本机引擎或云 ASR）。")
     else:
         print("字幕路：本机既不能直取平台字幕，也没有本机 ASR——不要自行安装或下载模型，直接向用户要文字稿/字幕文件。")
     return 0

@@ -5,10 +5,10 @@
 | 情况 | 特征 | 首选 | 兜底 |
 | --- | --- | --- | --- |
 | 有字幕轨 | 平台自动字幕、CC、已下载的 `transcript.txt` | 直接用，`prepare.py` 切段 | 专名错就按画面改 |
-| 只有口播 | 人一直在说话，但没有字幕文件 | `transcribe.py`（只用本机已装好的引擎与已缓存模型） | 向用户要文字稿 / 用户给的文稿 |
-| 只有画面 | 录屏、代码演示、无声剪辑、纯图文 | **抽帧 + 画面文字**当主文本 | 用户给的文稿 / 仓库 README |
+| 只有口播 | 人一直在说话，但没有字幕文件 | `transcript.py audio` 只下最小音频 → `transcribe.py`（本机已装好的引擎/已缓存模型，或环境里配好的云 ASR key） | 向用户要文字稿 / 用户给的文稿 |
+| 只有画面 | 录屏、代码演示、无声剪辑、纯图文 | **抽帧 + 画面文字**当主文本（`frames.py --sheet` 先看拼图扫全貌） | 用户给的文稿 / 仓库 README |
 
-**禁令（写给模型）**：不许为了拿文本去 `pip install`、下载 Whisper 模型（400MB 起）、手写 ASR/OCR 脚本，或把音频转成多份 wav 反复试；`transcribe.py` 退出码 3/4 就停，在对话里向用户要文字稿。整片视频只在拿到文字稿后、且确实需要画面证据时才下一次最小清晰度的一份。
+**禁令（写给模型）**：不许为了拿文本去 `pip install`、下载 Whisper 模型（400MB 起）、手写 ASR/OCR 脚本，或把音频转成多份 wav 反复试；`transcribe.py` 退出码 3/4 就停，在对话里向用户要文字稿。**唯一允许的下载例外**：无字幕要转写、且本机有 yt-dlp + 可用引擎/云 key 时，用 `transcript.py audio` 只下最小音频一次（优先 ≤64kbps，30 分钟约十几 MB，不下整片视频）。整片视频只在拿到文字稿后、且确实需要画面证据时才下一次最小清晰度的一份。
 
 **证据等级**：字幕原文 > 画面上的字 > ASR 结果 > 你的推断。报告里每一句都要能指回上一级；指不回去的，删掉。
 
@@ -25,7 +25,7 @@
 
 ## 抽帧节奏
 
-- 先跑 `frames.py` 按画面变化扫一遍（1 秒采样、换页才算、几乎一样的去重、≥20 秒保底留一张、上限 60 张）。它给的是**全场地图**，不是最终入选。
+- 先跑 `frames.py --sheet` 按画面变化扫一遍（1 秒采样、换页才算、几乎一样的去重、≥20 秒保底留一张、上限 60 张），**先看 `<out>/sheets/` 里的网格拼图**扫全片结构，再按需打开单帧看细节。它给的是**全场地图**，不是最终入选。
 - 没有本地视频时，先拿到文字稿，再只下最小的一份（480p 及以下，目标 < 100MB，只下一次，用完即删）；不要为了抽帧先下整片高清。
 - 切镜密集段（代码滚动、动画、翻页快）把 `--step` 降到 0.5、`--min-gap` 降到 1 补帧，或按 2–5 秒手动补。
 - 同一张图停留超过 15 秒 —— 那是重点，必收（`frames.py` 的保底帧就是为它设的）。
@@ -70,14 +70,16 @@
 ## 工具
 
 ```bash
-python scripts/frames.py 视频.mp4 --out 帧目录                         # 按画面变化抽关键帧（换页才收 + 去重 + 时间码命名）
-python scripts/frames.py 视频.mp4 --out 帧目录 --step 0.5 --min-gap 1  # 切镜密集段补帧
-python scripts/frames.py 视频.mp4 --out 帧目录 --engine ffmpeg          # 强制走 ffmpeg
+python scripts/transcript.py audio "<链接或BV号>" --out 音频.m4a          # 无字幕时：只下最小音频（30 分钟约十几 MB）
+python scripts/transcribe.py 音频.m4a --vault "<库根>"                   # 本机引擎或云 ASR（有 key 就用）
+python scripts/frames.py 视频.mp4 --out 帧目录 --sheet                   # 按画面变化抽关键帧 + 拼 3×3 网格大图
+python scripts/frames.py 视频.mp4 --out 帧目录 --step 0.5 --min-gap 1    # 切镜密集段补帧
+python scripts/frames.py 视频.mp4 --out 帧目录 --engine ffmpeg           # 强制走 ffmpeg
 python scripts/visuals.py 帧目录 --transcript 字幕.txt --out 工作表.md
 python scripts/visuals.py 帧目录 --transcript 字幕.txt --json > figures.json
 ```
 
-`frames.py` 出 `HH-MM-SS.jpg` + `manifest.json`（时间码 / 文件 / 分数 / 原因：`first` `scene` `interval`）。两个引擎：
+`frames.py` 出 `HH-MM-SS.jpg` + `manifest.json`（时间码 / 文件 / 分数 / 原因：`first` `scene` `interval`）。加 `--sheet` 时另出 `<out>/sheets/sheet-01.jpg …`（默认 3×3、每格 360×240、左上角时间码 + 序号，`--sheet-cols / --sheet-per` 可调，路径记在 `manifest.json` 的 `sheets`）——**先看拼图扫全貌，再按需看单帧**，一次看图能顶九次。两个引擎：
 
 | 引擎 | 何时用 | 参数口径 |
 | --- | --- | --- |
@@ -96,3 +98,9 @@ python scripts/visuals.py 帧目录 --transcript 字幕.txt --json > figures.jso
 - `what`、`read`、`kind` 三个字段都不能空。
 - 只做文字转写，**不嵌原片截图**——报告靠排版立信息，不靠配图；要让读者「看见结构」就用 `sketch` 同一套版式重画。
 - OCR 只做辅助：专有名词、型号、人名一律按画面逐字核，核不了就留空并写「看不清」。
+
+## 可选捷径（不进主流程，有就用，没有不影响交付）
+
+- **多模态直读**：宿主模型本身能直接看视频/长音频（例如支持视频输入的模型）时，直接把原片或 1–2 段关键片段交给它，一次拿到「讲了什么 + 画面里有什么」的粗稿，再照常走 `transcript.py fetch` 拿字幕核对原话、`frames.py` 核关键帧。只当省时间，不能替代字幕原文。
+- **热评 / 章节预读**：平台给的分P、章节、置顶评论、视频简介是免费的「作者自述结构」，`start.py` 读简介时顺手读进来，用来给章节起名、预判重点；最终仍以片内证据为准。
+- **平台 AI 总结**（B 站/YouTube 自带的摘要）：只能当索引用，不能当证据引用。

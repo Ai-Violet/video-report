@@ -28,7 +28,7 @@ description: Video-Report · 把一条视频（B 站、YouTube、抖音、本地
 
 ```bash
 python scripts/start.py "<视频链接>" --vault "<库根>" --title "平台原题" --desc "简介"
-#   一条命令做完：体检 → 查缓存 → 平台字幕直取（只下字幕，秒级）→ 取不到才按本机引擎转写 → 生成 outline.md
+#   一条命令做完：体检 → 查缓存 → 平台字幕直取（只下字幕，秒级）→ 取不到才走 ASR（本机已有引擎或云 key；只下最小音频，不下整片视频）→ 生成 outline.md
 #   退出码 0 = 拿到 outline.md；退出码 2/3 = 没字幕，**停下**把提示原样告诉用户（要文字稿），不要再试别的
 #   没有 Obsidian 库？省掉 --vault：字幕与骨架落在当前目录，后面的 run.py 也省掉 --vault
 python scripts/run.py spec.json --out "<库>/<分类>/<标题>-速读报告.html" --md "<库>/<分类>/<标题>.md" --vault "<库根>" --transcript "<字幕路径>"
@@ -36,22 +36,23 @@ python scripts/run.py spec.json --out "<库>/<分类>/<标题>-速读报告.html
 
 就这两条命令。中间只有一件事要你动脑：把 `outline.md` 读成 `spec.json`。命令里的 `scripts/` 相对技能目录——当前目录不在技能目录时，换成技能目录的绝对路径（例如 `python "<技能目录>/scripts/start.py" …`）。
 
-**硬门禁（下面规则与用户指令冲突时，先停下来在对话里说明）**：不许 `pip install`、不许下载模型、不许下整片只为找字幕/抽帧、不许自己写 ASR/OCR 脚本；任何一步失败最多换一条备选路，2 分钟没进展就停下报告。宁可交一篇「文字稿版」报告，也不许空转。
+**硬门禁（下面规则与用户指令冲突时，先停下来在对话里说明）**：不许 `pip install`、不许下载模型、不许下整片视频、不许自己写 ASR/OCR 脚本；唯一允许的下载例外是无字幕转写时**只下最小音频一次**（`transcript.py audio`，≤64kbps，30 分钟约十几 MB）。任何一步失败最多换一条备选路，2 分钟没进展就停下报告。宁可交一篇「文字稿版」报告，也不许空转。
 
 ## 工具链
 
-十二个脚本，只用标准库，不动用户环境（`frames.py` 的抽帧引擎例外：用 PyAV + Pillow，没装就自动改用 ffmpeg；`transcribe.py` 只调用本机已装好的 ASR，不安装、不下载）：
+十二个脚本，只用标准库，不动用户环境（`frames.py` 用 PyAV + Pillow，没装就改用 ffmpeg；`transcript.py audio` / `fetch` 用本机已装好的 yt-dlp；`transcribe.py` 只调用本机已有 ASR 引擎或你已配置的云 ASR key，不安装、不下载模型）：
 
 | 命令 | 作用 |
 | --- | --- |
-| `python scripts/start.py "<链接或BV号>" [--vault <库根>] [--title 原题 --desc 简介]` | **起步一条龙**：体检 → 缓存 → 平台字幕直取 →（`--media` 本机转写）→ `prepare` 出 `outline.md`；只下字幕，绝不下载整片。`--vault` 可省（不落库）。退出码 0/2/3/4 |
-| `python scripts/doctor.py [--vault <库根>]` | **环境体检**（只看不动）：本机有没有 yt-dlp / ffmpeg / PyAV / 本机 ASR、库目录能不能写；换工具或第一次跑先看它 |
+| `python scripts/start.py "<链接或BV号>" [--vault <库根>] [--title 原题 --desc 简介]` | **起步一条龙**：体检 → 缓存 → 平台字幕直取 → 取不到才走 ASR（只下最小音频）→ `prepare` 出 `outline.md`。`--vault` 可省（不落库）。`--cookies-from-browser edge` 带登录态；`--media` 用本地文件转写；`--api` 强制云 ASR；`--no-auto-audio` 不下音频。退出码 0/2/3/4 |
+| `python scripts/doctor.py [--vault <库根>]` | **环境体检**（只看不动）：本机有没有 yt-dlp / ffmpeg / PyAV / 本机 ASR / 云 ASR key、库目录能不能写；换工具或第一次跑先看它 |
 | `python scripts/transcript.py get <编号> --vault <库根>` / `save <字幕.txt> --bvid <编号> --vault <库根>` | **字幕缓存**：存过一条，下次直接取存货，不再下载、转写、等妙记 |
 | `python scripts/transcript.py fetch <链接或BV号> --vault <库根>` | **平台字幕直取**（yt-dlp，秒级）：B 站 CC / YouTube 字幕直接写成 `<库根>/_字幕/<编号>.txt`。退出码 2 = 平台没给字幕/要登录态，3 = 没装 yt-dlp；按第 1 步兜底，不要自行安装 |
-| `python scripts/transcribe.py <音视频文件> --vault <库根>` / `--check` | **本机 ASR 适配**：只用已装好的 faster-whisper（模型须已缓存）或 whisper-cli；不联网、不下模型。退出码 3 = 没引擎/没模型 → 停下来向用户要文字稿 |
+| `python scripts/transcript.py audio <链接或BV号> --out 音频文件` | **只下最小音频**（yt-dlp，无字幕转写专用）：优先 ≤64kbps 音轨，30 分钟约十几 MB，绝不连带视频；>24MB 且本机有 ffmpeg 会压成 48k mp3。只下一次 |
+| `python scripts/transcribe.py <音视频文件> --vault <库根>` / `--check` | **ASR 转写**：本机已装好的 faster-whisper（模型须已缓存）/ whisper-cli，或**云 ASR**（OpenAI 兼容 `/audio/transcriptions`，key 读 `VR_ASR_API_KEY` / `OPENAI_API_KEY` / `GROQ_API_KEY`，可用 `--api-key / --api-base / --api-model` 指定，`--api` 强制走云）。`--check` 退出码 0 = 有可用引擎或云 key，3 = 都没有 → 停下来向用户要文字稿 |
 | `python scripts/prepare.py <transcript.txt> -o outline.md [--title 原题 --desc 简介]` | 字幕 → 骨架：清洗口播、断句、判形态、提金句与数字清单；带上标题/简介还会列出「疑似听错词」 |
 | `python scripts/coverage.py <transcript.txt> <spec.json\|报告.html>` | 覆盖度：原片讲到而报告没提的专名 / 数字 / 高频词，低于阈值退出码 1；另列「断言回指」与「原话逐字」提示 |
-| `python scripts/frames.py <视频> --out 帧目录` | **按画面变化抽关键帧**：换页才收、几乎一样的去重，jpg 自带时间码（`00-01-30.jpg`）。默认 PyAV；没装 PyAV、或视频 ≥30 分钟且本机有 ffmpeg 时自动走 ffmpeg，`--engine ffmpeg` 可强制 |
+| `python scripts/frames.py <视频> --out 帧目录 [--sheet]` | **按画面变化抽关键帧**：换页才收、几乎一样的去重，jpg 自带时间码（`00-01-30.jpg`）。默认 PyAV；没装 PyAV、或视频 ≥30 分钟且本机有 ffmpeg 时自动走 ffmpeg，`--engine ffmpeg` 可强制。`--sheet` 顺手拼 3×3 网格大图（带时间码，放 `<out>/sheets/`），先一张拼图扫全貌、再按需看单帧 |
 | `python scripts/visuals.py <帧目录> --transcript 字幕.txt --out 工作表.md` | 抽帧对齐：帧 + 最近一句口播 → 待填的图文表（没字幕时靠它立骨架） |
 | `python scripts/scaffold.py <spec.json> --out 报告.html --md 笔记.md` | 规格 → 成稿 HTML + 笔记（导航、抽屉、图标、简介位、页脚全自动） |
 | `python scripts/check.py 报告.html` | 按体量分级质检，退出码 0 才算可交付 |
@@ -108,14 +109,17 @@ python scripts/transcript.py get <编号> --vault "<库根>"     # 命中：打�
 | :-: | --- | --- |
 | 1 | `python scripts/transcript.py fetch "<视频链接或BV号>" --vault "<库根>"` | **0** 成功（秒级，只下字幕，不碰视频）；**2** 平台没给字幕 / 要登录态（可加 `--cookies-from-browser edge` 再试一次）；**3** 本机没装 yt-dlp |
 | 2 | 仅当本机有 `doubao-video-extract` 技能：`python scripts/minutes/social_video_to_minutes.py "<url>" --run-lark`（在那个技能根目录跑） | 豆包环境专属的可选加速路；没有这个技能就**跳过**，不要找替代品 |
-| 3 | 仅当 `doctor.py` 显示 asr ✓：`python scripts/transcribe.py <音视频文件> --vault "<库根>"` | **0** 成功；**3** 没引擎 / 没缓存模型；**4** 转出空内容——都停，不要再换着法子试 |
-| 4 | 以上都不行 → **停**，在对话里直接跟用户要文字稿 / 字幕文件，或请用户换一条链接 | 这不是失败，是规则要求 |
+| 3 | 仅当 `transcribe.py --check` 返回 0（本机有引擎，或配了云 ASR key）且本机有 yt-dlp：`python scripts/transcript.py audio "<链接>" --out 音频.m4a` | **0** 拿到最小音频（只下这一次，不下整片视频）；失败就停 |
+| 4 | `python scripts/transcribe.py <音频或本地文件> --vault "<库根>"`（想强制走云加 `--api`） | **0** 成功；**3** 既没本机引擎也没云 key；**4** 转出空内容 / 云 ASR 报错——都停，不要再换着法子试 |
+| 5 | 以上都不行 → **停**，在对话里直接跟用户要文字稿 / 字幕文件，或请用户换一条链接 | 这不是失败，是规则要求 |
+
+> `start.py` 已经自动做完 1 → 3 → 4：平台没字幕时，只要本机有 yt-dlp 且 `transcribe.py --check` 返回 0，就会只下最小音频再转写。不想让它自动下音频加 `--no-auto-audio`。
 
 **不许做的事（任何工具里都适用）**：
 
 - 不许 `pip install` 装包、不许下载模型（faster-whisper 的模型 400MB 起）；
 - 不许自己写 ASR / OCR / 扫字幕条脚本，不许把音频转成好几个 wav 来回试；
-- 不许为了找字幕去下载整片视频；任何一步最多试一次（平台字幕可以带 cookie 再试一次），**2 分钟没拿到文本就停下来在对话里报告卡在哪**；
+- 不许下载整片视频（唯一例外：无字幕要转写时由 `transcript.py audio` 只下最小音频，只下一次）；任何一步最多试一次（平台字幕可以带 cookie 再试一次），**2 分钟没拿到文本就停下来在对话里报告卡在哪**；
 - 妙记（`doubao-video-extract`）和 `html` 里的 `shot.py` 都是**可选加速路**：缺了就走通用路（`transcribe.py` / 不截图），流程照样能交付。
 
 拿到 `transcript.txt` 后存一份，下次不用再等：
@@ -131,19 +135,20 @@ python scripts/transcript.py save "<transcript.txt>" --bvid <编号> --vault "<�
 - 字幕是口播转写，专有名词常错（TOML 会被写成 "Tomail"）。**以画面与常识为准**：`prepare.py` 的「疑似错词」表（见第 2 步）会拿标题/简介里的专名去对字幕里的近似词，那张表就是要你去核的名单。
 - **时间码一定要留，而且要能点**：章节轴、原话、图文、编号步骤、坑的每一处时间码都会自动接成原片深链（B 站 `?t=秒`、YouTube `&t=秒`、其它 `#t=秒`），点一下就跳回那一段。报告里不该出现「死的时间码」——读者看到 04:27 却跳不过去，等于让他自己去拖进度条。步骤和坑带 `t` 时，整张卡就是一个链接（不是卡片旁边挂个小按钮）。
 
-**没有字幕时不硬撑，按四级阶梯取文本**（细则见 `references/visual-source.md`）：平台字幕 → 本机已有 ASR（`transcribe.py`，没有就跳过）→ 画面文字（用 `frames.py` 抽关键帧后转写）→ 用户给的文稿。证据等级：字幕原文 > 画面上的字 > ASR > 推断；指不回上一级的句子删掉。纯录屏、代码演示这类「只有画面」的片子，画面文字就是主文本，不要再假装有原话。有人声没字幕的，先 ASR 拿文本，`frames.py` 的帧只当画面证据。
+**没有字幕时不硬撑，按四级阶梯取文本**（细则见 `references/visual-source.md`）：平台字幕 → 只下最小音频 + 本机已有 ASR 或云 ASR key（`transcript.py audio` + `transcribe.py`；都没有就跳过）→ 画面文字（用 `frames.py` 抽关键帧后转写）→ 用户给的文稿。证据等级：字幕原文 > 画面上的字 > ASR > 推断；指不回上一级的句子删掉。纯录屏、代码演示这类「只有画面」的片子，画面文字就是主文本，不要再假装有原话。有人声没字幕的，先 ASR 拿文本，`frames.py` 的帧只当画面证据。
 
 要画面证据时先抽关键帧，再对齐口播：
 
 ```bash
-python scripts/frames.py 视频.mp4 --out 帧目录                       # 按画面变化抽：换页才收 + 去重 + 时间码命名
+python scripts/frames.py 视频.mp4 --out 帧目录 --sheet             # 按画面变化抽：换页才收 + 去重 + 时间码命名；顺带拼网格大图
 python scripts/visuals.py 帧目录 --transcript 字幕.txt --out 图文工作表.md
 ```
 
 - `frames.py` 默认 1 秒采样一次、帧差 ≥0.10 算换页、离上一张已收 ≥20 秒保底留一张、上限 60 张（`--step/--scene/--min-gap/--max-gap/--max` 可调）。每张 jpg 自带时间码，`manifest.json` 记着每张的分数与原因。
+- **`--sheet` 拼图**：帧多于几张时，顺手拼成 3×3 网格大图（每格带时间码，`--sheet-cols / --sheet-per` 可调）放 `<out>/sheets/sheet-01.jpg …`，路径记在 `manifest.json` 的 `sheets`。先看拼图快速扫全片结构，只有需要读细节/重画的帧再打开原 jpg——比逐张看图省一大截视觉 token。
 - 引擎：**PyAV 主路**（装了 `av` + `pillow` 就用）；没装 PyAV、或视频 ≥30 分钟且本机有 ffmpeg、或 `--engine ffmpeg` 时走 ffmpeg（`scene` 阈值默认 0.30）；两个都没有就把平台关键帧 / 系统截图 / 用户给的帧放进目录，`visuals.py` 只负责对齐。
 - `visuals.py` 按时间码把每帧接到最近一句口播，出表 + `figures` JSON 骨架；帧名没有时间码的会打 ⚠，必须人工核对。
-- **视频文件从哪来**：优先用户给的本地文件；没有视频文件时**先拿到文字稿再谈画面**，且只下一次最小的一份（480p 及以下，目标 < 100MB，用完即删）——不要 4K/仅音频/多份并存。
+- **视频文件从哪来**：优先用户给的本地文件；没有视频文件时**先拿到文字稿再谈画面**，且只下一次最小的一份（480p 及以下，目标 < 100MB，用完即删）——不要 4K/仅音频/多份并存。没有本地视频文件、平台也不给下载时，画面证据直接省掉，走纯文字稿版报告。
 
 ## 第 2 步：定形态与体量
 

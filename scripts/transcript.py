@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""字幕缓存 + 平台字幕直取：同一个视频不必二次转写，能直取就不走妙记。
+"""字幕缓存 + 平台字幕直取 + 只下音频：同一个视频不必二次转写，能直取就不走妙记。
 
 用法：
     python scripts/transcript.py get   <编号> --vault "<库根>"
     python scripts/transcript.py fetch <链接或BV号> --vault "<库根>"      # 最快：yt-dlp 直取平台字幕（B站 CC / YouTube 字幕）
     python scripts/transcript.py fetch <链接或BV号> --out transcript.txt  # 或不落库，写到文件
+    python scripts/transcript.py audio <链接或BV号> --out audio.m4a      # 只下音频（≤64kbps 优先）：无字幕走 ASR 用
     python scripts/transcript.py save  <transcript.txt> --bvid <编号> --vault "<库根>"
     python scripts/transcript.py list  --vault "<库根>"
 
 fetch 的退出码：0 成功；2 平台没给字幕（要登录 / 没开自动字幕）；3 本机没装 yt-dlp。
-非 0 就退回飞书妙记那条老路（doubao-video-extract），拿到 transcript.txt 再 save。
+非 0 就按 SKILL.md 第 1 步的兜底表走（有本机/云 ASR 才转写，否则向用户要文字稿）。
 B 站字幕常要登录态：加 --cookies-from-browser edge（或 chrome）读浏览器 cookie。
 存到 <库根>/_字幕/<编号>.txt；「编号」就是 meta.编号：B 站 BV…、YouTube 视频 id、抖音数字 id。
-只用标准库（fetch 调用外部 yt-dlp 命令或 yt_dlp 模块，不 import）。
+只用标准库（fetch/audio 调用外部 yt-dlp 命令或 yt_dlp 模块，不 import）。
 """
 
 import argparse
@@ -305,8 +306,65 @@ def cmd_fetch(a):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def cmd_audio(a):
+    """只下音频（bestaudio，优先 ≤64kbps）：无字幕视频走 ASR 时用，不下载整片视频。"""
+    url = (a.target or "").strip()
+    if not re.match(r"^https?://", url):
+        if re.match(r"^BV[0-9A-Za-z]{10}$", url):
+            url = "https://www.bilibili.com/video/" + url
+        else:
+            print("看不懂这个地址：%s（给完整链接，或 BV 号）" % url, file=sys.stderr)
+            return 2
+    base = _ytdlp_cmd()
+    if not base:
+        print("本机没装 yt-dlp（退出码 3）。", file=sys.stderr)
+        return 3
+    tmp = tempfile.mkdtemp(prefix="vr-aud-")
+    try:
+        cmd = base + ["-f", a.format, "--no-playlist", "--no-progress",
+                      "--retries", "2", "--socket-timeout", "15",
+                      "-o", os.path.join(tmp, "audio.%(ext)s")]
+        if a.cookies:
+            cmd += ["--cookies", a.cookies]
+        if a.cookies_from_browser:
+            cmd += ["--cookies-from-browser", a.cookies_from_browser]
+        cmd.append(url)
+        try:
+            p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=a.timeout)
+        except subprocess.TimeoutExpired:
+            print("yt-dlp 下音频超时（%d 秒，退出码 2）。" % a.timeout, file=sys.stderr)
+            return 2
+        files = [os.path.join(tmp, f) for f in os.listdir(tmp) if f.startswith("audio.")]
+        if p.returncode != 0 or not files:
+            if a.verbose:
+                print(p.stderr.decode("utf-8", "ignore").strip()[-300:], file=sys.stderr)
+            print("音频下载失败（退出码 2）。", file=sys.stderr)
+            return 2
+        src = max(files, key=os.path.getsize)
+        dst = a.out or ("audio" + (os.path.splitext(src)[1] or ".m4a"))
+        os.makedirs(os.path.dirname(os.path.abspath(dst)) or ".", exist_ok=True)
+        shutil.copyfile(src, dst)
+        mb = os.path.getsize(dst) / 1048576.0
+        # 超过 24MB 且本机有 ffmpeg：压成 48k 单声道 mp3（云 ASR 常见上限 25MB）
+        if mb > 24 and shutil.which("ffmpeg"):
+            mp3 = os.path.splitext(dst)[0] + ".mp3"
+            p2 = subprocess.run(["ffmpeg", "-y", "-i", dst, "-vn", "-ac", "1", "-b:a", "48k", mp3],
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            if p2.returncode == 0 and os.path.exists(mp3):
+                try:
+                    os.remove(dst)
+                except OSError:
+                    pass
+                dst = mp3
+                mb = os.path.getsize(dst) / 1048576.0
+        print("音频已下载：%s（%.1f MB）" % (dst, mb))
+        return 0
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main():
-    ap = argparse.ArgumentParser(description="字幕缓存 + 平台字幕直取")
+    ap = argparse.ArgumentParser(description="字幕缓存 + 平台字幕直取 + 只下音频")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     g = sub.add_parser("get", help="取字幕缓存：命中打印路径（退出码 0），没有退出码 1")
@@ -314,7 +372,7 @@ def main():
     g.add_argument("--vault", required=True, help="知识库根目录")
     g.set_defaults(fn=cmd_get)
 
-    f = sub.add_parser("fetch", help="yt-dlp 直取平台字幕（失败退出码 2/3，退回妙记）")
+    f = sub.add_parser("fetch", help="yt-dlp 直取平台字幕（失败退出码 2/3，按 SKILL.md 第 1 步兜底）")
     f.add_argument("target", help="视频链接，或 BV 号")
     f.add_argument("--vault", help="给了就直接存进 <库根>/_字幕/<编号>.txt")
     f.add_argument("--bvid", help="编号（默认取平台字幕文件名里的 id）")
@@ -331,6 +389,17 @@ def main():
     s.add_argument("--bvid", required=True, help="视频编号（meta.编号）")
     s.add_argument("--vault", required=True, help="知识库根目录")
     s.set_defaults(fn=cmd_save)
+
+    au = sub.add_parser("audio", help="只下音频（≤64kbps 优先）：无字幕时给 ASR 用，不下载整片视频")
+    au.add_argument("target", help="视频链接，或 BV 号")
+    au.add_argument("--out", help="写到这个路径（默认当前目录 audio.<ext>）")
+    au.add_argument("--format", default="bestaudio[abr<=64]/bestaudio/best",
+                    help="yt-dlp 格式选择（默认 bestaudio ≤64kbps 优先）")
+    au.add_argument("--cookies", help="yt-dlp --cookies 文件")
+    au.add_argument("--cookies-from-browser", help="从浏览器读登录态：edge / chrome / firefox")
+    au.add_argument("--timeout", type=int, default=180, help="yt-dlp 超时秒数（默认 180）")
+    au.add_argument("--verbose", action="store_true", help="失败时打印 yt-dlp 末尾输出")
+    au.set_defaults(fn=cmd_audio)
 
     l = sub.add_parser("list", help="看库里存了哪些字幕")
     l.add_argument("--vault", required=True, help="知识库根目录")

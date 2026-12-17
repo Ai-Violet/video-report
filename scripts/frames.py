@@ -5,6 +5,7 @@
 用法：
     python scripts/frames.py <视频> --out 帧目录
     python scripts/frames.py <视频> --out 帧目录 --step 0.5 --max-gap 15
+    python scripts/frames.py <视频> --out 帧目录 --sheet      # 顺手拼网格大图到 <out>/sheets/
     python scripts/frames.py <视频> --out 帧目录 --engine ffmpeg
     python scripts/frames.py <视频> --out 帧目录 --json
 
@@ -202,6 +203,70 @@ def prune(picked, max_n, out_dir):
     return [p for i, p in enumerate(picked) if i in keep]
 
 
+def _font(size=14):
+    from PIL import ImageFont
+    for p in (r"C:\Windows\Fonts\consola.ttf", r"C:\Windows\Fonts\arial.ttf",
+              "/System/Library/Fonts/Menlo.ttc",
+              "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+              "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"):
+        try:
+            return ImageFont.truetype(p, size)
+        except Exception:
+            continue
+    try:
+        return ImageFont.load_default(size)
+    except Exception:
+        return ImageFont.load_default()
+
+
+def make_sheets(out_dir, picked, cols=3, per=9, cell_w=360, cell_h=240):
+    """把抽出的帧拼成 contact sheet（网格大图、每格带时间码），放 <out>/sheets/sheet-01.jpg …
+    给视觉模型一次扫完全片结构用；看细节时再打开原 jpg。"""
+    from PIL import Image, ImageDraw
+    if not picked or not have_pillow():
+        return []
+    sheet_dir = os.path.join(out_dir, "sheets")
+    os.makedirs(sheet_dir, exist_ok=True)
+    for fn in os.listdir(sheet_dir):
+        if fn.startswith("sheet-") and fn.endswith(".jpg"):
+            try:
+                os.remove(os.path.join(sheet_dir, fn))
+            except OSError:
+                pass
+    font = _font(14)
+    label_h, gap = 24, 6
+    cols = max(1, int(cols))
+    per = max(1, int(per))
+    sheets = []
+    for si in range(0, len(picked), per):
+        chunk = picked[si:si + per]
+        rows = max(1, (len(chunk) + cols - 1) // cols)
+        sheet_w = cols * cell_w + (cols + 1) * gap
+        sheet_h = rows * cell_h + (rows + 1) * gap
+        canvas = Image.new("RGB", (sheet_w, sheet_h), (17, 16, 16))
+        dr = ImageDraw.Draw(canvas)
+        for i, it in enumerate(chunk):
+            r, c = divmod(i, cols)
+            x = gap + c * (cell_w + gap)
+            y = gap + r * (cell_h + gap)
+            dr.rectangle([x, y, x + cell_w - 1, y + cell_h - 1], fill=(27, 26, 24))
+            try:
+                im = Image.open(os.path.join(out_dir, it["file"])).convert("RGB")
+                im.thumbnail((cell_w - 8, cell_h - label_h - 8))
+                canvas.paste(im, (x + (cell_w - im.width) // 2,
+                                  y + label_h + (cell_h - label_h - im.height) // 2))
+            except Exception:
+                dr.text((x + 8, y + label_h + 10), "(load failed)", fill=(229, 67, 46), font=font)
+            t = int(round(it["t"]))
+            tc = "%02d:%02d:%02d" % (t // 3600, (t % 3600) // 60, t % 60)
+            dr.text((x + 8, y + 5), "%s  #%d" % (tc, si + i + 1), fill=(255, 226, 75), font=font)
+        name = "sheet-%02d.jpg" % (len(sheets) + 1)
+        canvas.save(os.path.join(sheet_dir, name), "JPEG", quality=85)
+        sheets.append({"file": "sheets/" + name, "from": chunk[0]["t"], "to": chunk[-1]["t"],
+                       "n": len(chunk)})
+    return sheets
+
+
 def main():
     ap = argparse.ArgumentParser(description="按画面变化抽关键帧（PyAV 主 / ffmpeg 备选）")
     ap.add_argument("video", help="视频文件（mp4 / mkv / webm / mov…）")
@@ -218,6 +283,10 @@ def main():
                     help="auto 下视频超过这个秒数就改用 ffmpeg（默认 1800）")
     ap.add_argument("--ffmpeg-bin", default="ffmpeg", help="ffmpeg 可执行文件（默认 PATH 里的 ffmpeg）")
     ap.add_argument("--json", action="store_true", help="只打印 manifest JSON")
+    ap.add_argument("--sheet", action="store_true",
+                    help="顺手拼 contact sheet（网格大图、带时间码，放 <out>/sheets/），给视觉一次扫全貌")
+    ap.add_argument("--sheet-cols", type=int, default=3, help="拼图列数（默认 3）")
+    ap.add_argument("--sheet-per", type=int, default=9, help="每张拼图放几帧（默认 9 = 3×3）")
     a = ap.parse_args()
 
     if not os.path.exists(a.video):
@@ -258,6 +327,9 @@ def main():
 
     manifest = {"video": os.path.abspath(a.video), "engine": eng,
                 "duration": round(duration_of(a.video) or 0, 1), "frames": picked}
+    sheets = make_sheets(a.out, picked, a.sheet_cols, a.sheet_per) if a.sheet else []
+    if sheets:
+        manifest["sheets"] = sheets
     io.open(os.path.join(a.out, "manifest.json"), "w", encoding="utf-8", newline="\n").write(
         json.dumps(manifest, ensure_ascii=False, indent=1))
 
@@ -270,6 +342,9 @@ def main():
     if meta.get("samples"):
         print("      扫描 %.0f 秒 / 采样 %d 帧 / 场景切换 %d 张 / 其余为首帧或保底帧"
               % (manifest["duration"], meta["samples"], n_scene))
+    if sheets:
+        print("      拼图：%d 张 → %s（先看拼图扫全貌，再按需打开单帧看细节）"
+              % (len(sheets), os.path.join(a.out, "sheets")))
     print("      manifest.json 已写 → 对齐口播：python scripts/visuals.py \"%s\" --transcript 字幕.txt --out 工作表.md"
           % a.out)
     return 0
